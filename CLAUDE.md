@@ -383,7 +383,7 @@ versículos.
   `navigator.storage.persist()` é pedido ao começar um plano (o Safari apaga após 7 dias sem uso).
 - **basePath** por `PLANNER_BASE_PATH` (vazio no subdomínio; `/leiturabiblica` depois da migração).
   Os links para os outros apps usam `EUAGGELION_URL` (absolutos enquanto estiver no subdomínio).
-- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fases 3–4.
+- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fase 4.
 
 **Conta e sincronização (fase 2):** a conta é opcional e só serve para sincronizar.
 - **Entrar** (`/entrar`): link mágico **com criação de conta** (`POST /api/auth/link`,
@@ -395,13 +395,35 @@ versículos.
   compartilha cookies entre portas).
 - **Servidor** (rotas do Worker, sessão por cookie, RLS): `GET /api/me` (nome, e-mail, id) e
   `POST /api/sync` (zod em `src/lib/sync-protocol.ts`, até 200 mudanças, checagem de `Origin`) →
-  RPC `planner_sync`. O planner não usa `SUPABASE_SECRET_KEY`.
+  RPC `planner_sync`. Só o cron dos lembretes (fase 3) usa `SUPABASE_SECRET_KEY`.
 - **Aparelho** (`src/lib/sync.ts`, `AccountProvider`): envia os registros sem `syncedAt` e recebe o
   que mudou depois do cursor (`server_seq`). Vence a edição mais recente (`updatedAt`); exclusões
   são lógicas e viajam. Sincroniza ao abrir, ~1,5 s depois de cada mudança local (hooks do Dexie
   ignoram as gravações da própria sincronização), ao voltar a conexão/o foco e a cada 5 min. Ao
   entrar (ou trocar de conta) tudo o que está no aparelho volta para a fila e se junta à conta.
   Cronômetro e preferências não sincronizam. "Apagar tudo" com conta apaga em todos os aparelhos.
+
+**Lembretes push (fase 3):** só com conta. É um aviso por dia em cada aparelho, no horário escolhido, e só
+quando ainda há leitura devida hoje (`planStatus().dueToday`, a mesma regra da tela Hoje, calculada
+sobre a cópia sincronizada).
+- **Aparelho** (`src/lib/push.ts`, cartão em Configurações): pede a permissão, assina com a chave
+  pública VAPID (`GET /api/push/key`) e grava a assinatura, o fuso e o horário pela conta
+  (`/api/push/subscribe|status|unsubscribe|test`: sessão + RLS, checagem de `Origin`). No
+  iPhone/iPad só funciona com o app instalado na Tela de Início. Sair da conta desliga os lembretes
+  do aparelho. O `sw.js` mostra o aviso (`push`), abre o app (`notificationclick`) e regrava a
+  assinatura renovada (`pushsubscriptionchange`).
+- **Cron:** `worker.ts` é a entrada do Worker: o `fetch` do OpenNext mais o `scheduled`, disparado
+  a cada 15 min (`triggers.crons`). O `scheduled` chama `POST /api/cron/reminders` dentro do próprio
+  Worker, com `Authorization: Bearer CRON_SECRET`. A rota pede a `planner_due_reminders` as
+  assinaturas cujo horário chegou (janela de 2 h, uma vez por dia local), lê os planos ativos e as
+  leituras marcadas da conta (`planner_records`, com o cliente admin) e envia. Uma resposta 404/410
+  apaga a assinatura; com 5 falhas seguidas, o envio para.
+- **Web Push sem dependências** (`src/lib/server/web-push.ts`, WebCrypto): JWT VAPID ES256 e
+  criptografia aes128gcm (RFC 8291). Os testes conferem byte a byte com o exemplo da RFC.
+- Chaves: `pnpm --filter planner vapid:keys` gera `VAPID_PUBLIC_KEY` (vai em `vars`), mais
+  `VAPID_PRIVATE_KEY` e `CRON_SECRET` (segredos). Trocar as chaves VAPID invalida as assinaturas.
+- Plano gratuito da Cloudflare: 10 ms de CPU por invocação, inclusive no cron. Acompanhe
+  "Exceeded CPU" na observabilidade; com muitas contas, use o plano pago ou divida os envios.
 
 ## Supabase
 
@@ -450,6 +472,7 @@ versículos.
 | `…121100_luther_admin_guard` | trigger: o Luther nunca fica sem admin ativo (rebaixar/desativar/remover o último é recusado) |
 | `20261223120000_planner_app` | `euaggelion_app` ganha `planner` (Leitura Bíblica, público) |
 | `20261223130000_planner_sync` | `planner_records` (cópia dos registros do aparelho por conta, RLS só da própria conta, sem delete) e RPC `planner_sync` |
+| `20261223140000_planner_push` | `planner_push_subscriptions` (assinaturas Web Push por aparelho: fuso, horário, último envio), RPCs `planner_push_subscribe` e `planner_due_reminders` (só `service_role`) |
 
 **Regras aplicadas no banco:**
 - transições de etapa válidas e o papel exigido para cada uma;
@@ -470,6 +493,9 @@ versículos.
 - `create_translation_version(work_id, language, mode 'copy'|'blank', source_version_id?)`;
 - `planner_sync(changes jsonb, since bigint, limit?)`: Leitura Bíblica; grava as mudanças (vence o
   `updated_at` mais recente) e devolve `{ acks, records, cursor, more }` (security invoker, lock por conta);
+- `planner_push_subscribe(endpoint, p256dh, auth, time_zone?, remind_at?, enabled?, user_agent?, replaces?)`:
+  grava a assinatura deste aparelho; o endpoint passa para a conta da sessão (mesmo navegador);
+- `planner_due_reminders(now?, limit?)`: só `service_role` (cron); assinaturas devidas com a data local;
 - `apply_ai_translation(segment_id, text, model, tokens?)`: grava a revisão com origem `ai`;
 - `version_contributors(version_id)`: tradutores e revisores da versão (nome, papéis, contagens);
 - `publish_translation_version(version_id, mdx)`: o app reconstrói o MDX e o envia; congela os
@@ -505,6 +531,8 @@ notifications         id, user_id, kind (mention|reply|thread_resolved), actor_i
 glossary_terms        id, language, source_term, target_term, notes
 planner_records       user_id, kind (custom_plan|enrollment|check|session), id, data jsonb, updated_at,
                       deleted_at, server_seq, server_updated_at   PK(user_id, kind, id)
+planner_push_subscriptions id, user_id, endpoint (unique), p256dh, auth, time_zone, remind_at,
+                      enabled, user_agent, last_sent_on, failures
 stage_events          id, segment_id, from_stage, to_stage, actor_id
 ```
 
@@ -591,6 +619,12 @@ site (o app some do trilho e da home; `/luther` dá 404 no site). Para lançar:
   `EUAGGELION_COOKIE_DOMAIN` (`.euaggelion.com.br`, igual em todos os Workers).
 - **Segredos** (em cada `apps/<app>`): `pnpm exec wrangler secret put SUPABASE_SECRET_KEY` (depois,
   `DEEPSEEK_API_KEY`, `MAILGUN_API_KEY`…). Localmente, `.dev.vars` (ver `.dev.vars.example`).
+  No planner: `SUPABASE_SECRET_KEY`, `VAPID_PRIVATE_KEY` e `CRON_SECRET`; `VAPID_PUBLIC_KEY`,
+  `VAPID_SUBJECT` e `PLANNER_URL` ficam em `vars`.
+- `@euaggelion/auth` lê as `NEXT_PUBLIC_SUPABASE_*` por referência literal, para o Next as embutir
+  no build: no Worker elas não existem em tempo de execução.
+- Para testar o cron localmente: `pnpm cf:build` e `pnpm exec wrangler dev --test-scheduled`;
+  depois, `curl "localhost:8787/__scheduled?cron=*/15+*+*+*+*"`.
 
 **Como publicar:** `pnpm --filter site cf:deploy` (com `wrangler login`, ou `CLOUDFLARE_API_TOKEN`
 e `CLOUDFLARE_ACCOUNT_ID`), ou pelo **Workers Builds** (painel → Worker → Settings → Build:

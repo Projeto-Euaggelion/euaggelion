@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { onLocalChange } from "@/lib/db"
 import { BASE_PATH } from "@/lib/links"
+import { forgetPushSubscription } from "@/lib/push"
 import {
   forgetAccount,
   getStoredAccount,
@@ -51,6 +52,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const accountRef = useRef<StoredAccount | null | undefined>(undefined)
 
   const signedOut = useCallback(async () => {
+    await forgetPushSubscription()
     await forgetAccount()
     accountRef.current = null
     setAccount(null)

@@ -6,7 +6,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "euaggelion-planner",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-10-20",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Ver apps/luther/wrangler.jsonc: sem isto, next-themes quebra com "__name is not defined"
@@ -20,10 +20,18 @@
   "preview_urls": false,
   "routes": [{ "pattern": "leiturabiblica.euaggelion.com.br", "custom_domain": true }],
   "observability": { "enabled": true },
+  // Lembretes push (fase 3): a cada 15 min, ver worker.ts e /api/cron/reminders
+  "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     // Domínio do cookie da sessão: o login vale no domínio principal e nos subdomínios (Leitura
     // Bíblica em leiturabiblica.euaggelion.com.br). Use o mesmo valor em todos os Workers.
     "EUAGGELION_COOKIE_DOMAIN": ".euaggelion.com.br",
-    "EUAGGELION_URL": "https://euaggelion.com.br"
+    "EUAGGELION_URL": "https://euaggelion.com.br",
+    // Endereço público do app (com o basePath, depois da migração), usado pelo cron
+    "PLANNER_URL": "https://leiturabiblica.euaggelion.com.br",
+    // Chave pública VAPID (pnpm --filter planner vapid:keys); a privada é segredo:
+    // wrangler secret put VAPID_PRIVATE_KEY (e também CRON_SECRET e SUPABASE_SECRET_KEY)
+    "VAPID_PUBLIC_KEY": "",
+    "VAPID_SUBJECT": "https://leiturabiblica.euaggelion.com.br"
   }
 }

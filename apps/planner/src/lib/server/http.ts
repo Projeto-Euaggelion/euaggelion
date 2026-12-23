@@ -9,7 +9,8 @@ import { safeNextPath } from "@euaggelion/auth/redirect"
  * o Supabase, sempre com a sessão da pessoa (cookies) e a RLS.
  */
 
-export const BASE_PATH = (process.env.PLANNER_BASE_PATH ?? "").replace(/\/+$/, "")
+// Embutido no build (next.config): no Worker, PLANNER_BASE_PATH só existe durante o build
+export const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "")
 
 /** Endereço dentro do planner (com o basePath), a partir da origem da requisição. */
 export function plannerUrl(request: NextRequest, path: string): URL {

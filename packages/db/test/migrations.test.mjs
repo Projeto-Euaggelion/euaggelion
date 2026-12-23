@@ -248,5 +248,48 @@ await expectErr('dados que não são objeto são recusados', 'reader', `select p
 const pl_page = await as('reader', `select public.planner_sync('[]'::jsonb, 0, 1) as r`)
 pl_page.rows[0].r.records.length === 1 && pl_page.rows[0].r.more === true ? ok('paginação: limite e "more"') : bad('paginação', JSON.stringify(pl_page.rows[0].r))
 
+// --- Leitura Bíblica: lembretes push ------------------------------------------
+console.log('\nLeitura Bíblica (lembretes push)')
+const pu_key = 'B' + 'A'.repeat(86), pu_auth = 'C'.repeat(22)
+const pu_sub = (who, endpoint, extra = '') => as(who, `select (public.planner_push_subscribe('${endpoint}', '${pu_key}', '${pu_auth}'${extra})).*`)
+await expectErr('anon não assina', 'anon', `select public.planner_push_subscribe('https://push.example/a', '${pu_key}', '${pu_auth}', 'America/Sao_Paulo')`, 'permission denied')
+await expectErr('fuso desconhecido é recusado', 'reader', `select public.planner_push_subscribe('https://push.example/a', '${pu_key}', '${pu_auth}', 'Marte/Olimpo')`, 'Fuso horário desconhecido')
+await expectErr('endpoint precisa ser https', 'reader', `select public.planner_push_subscribe('http://push.example/a', '${pu_key}', '${pu_auth}', 'UTC')`, 'planner_push_endpoint')
+await expectErr('chave malformada é recusada', 'reader', `select public.planner_push_subscribe('https://push.example/a', 'xyz', '${pu_auth}', 'UTC')`, 'planner_push_p256dh')
+let pu_r = await pu_sub('reader', 'https://push.example/a', `, 'America/Sao_Paulo', '07:30'`)
+pu_r.rows[0].remind_at === '07:30:00' && pu_r.rows[0].enabled ? ok('assina com fuso e horário') : bad('assinar', JSON.stringify(pu_r.rows))
+pu_r = await pu_sub('reader', 'https://push.example/a')
+pu_r.rows[0].remind_at === '07:30:00' && pu_r.rows[0].time_zone === 'America/Sao_Paulo' ? ok('reassinar sem valores mantém fuso e horário') : bad('reassinar', JSON.stringify(pu_r.rows))
+pu_r = await pu_sub('reader', 'https://push.example/b', `, null, null, null, null, 'https://push.example/a'`)
+const pu_all = (await as('service', `select endpoint, remind_at from public.planner_push_subscriptions`)).rows
+pu_all.length === 1 && pu_all[0].endpoint === 'https://push.example/b' && pu_all[0].remind_at === '07:30:00'
+  ? ok('renovação troca o endpoint e herda o horário') : bad('renovação', JSON.stringify(pu_all))
+const pu_other = (await as('tr', `select * from public.planner_push_subscriptions`)).rows
+pu_other.length === 0 ? ok('outra conta não vê a assinatura') : bad('isolamento push', JSON.stringify(pu_other))
+await as('tr', `delete from public.planner_push_subscriptions`)
+;(await as('service', `select count(*)::int as n from public.planner_push_subscriptions`)).rows[0].n === 1
+  ? ok('outra conta não apaga a assinatura') : bad('delete de outra conta', '')
+await expectErr('não troca chaves por update direto', 'reader', `update public.planner_push_subscriptions set endpoint = 'https://evil.example/x'`, 'permission denied')
+await expectOk('ajusta o horário por update', 'reader', `update public.planner_push_subscriptions set remind_at = '08:00'`)
+await expectErr('authenticated não lista os lembretes devidos', 'reader', `select * from public.planner_due_reminders()`, 'permission denied')
+// 08:00 em São Paulo (UTC-3) = 11:00 UTC
+const pu_due = (t) => as('service', `select id, local_date::text as d from public.planner_due_reminders('${t}')`).then((x) => x.rows)
+;(await pu_due('2027-03-10T10:59:00Z')).length === 0 ? ok('antes do horário: nada') : bad('antes', '')
+const pu_d1 = await pu_due('2027-03-10T11:10:00Z')
+pu_d1.length === 1 && pu_d1[0].d === '2027-03-10' ? ok('no horário: devido, com a data local') : bad('no horário', JSON.stringify(pu_d1))
+;(await pu_due('2027-03-10T13:30:00Z')).length === 0 ? ok('mais de 2 h depois: não sai') : bad('janela', '')
+await as('service', `update public.planner_push_subscriptions set last_sent_on = '2027-03-10'`)
+;(await pu_due('2027-03-10T11:20:00Z')).length === 0 ? ok('um lembrete por dia') : bad('um por dia', '')
+;(await pu_due('2027-03-11T11:20:00Z')).length === 1 ? ok('no dia seguinte, de novo') : bad('dia seguinte', '')
+await as('reader', `update public.planner_push_subscriptions set remind_at = '23:30'`)
+const pu_d2 = await pu_due('2027-03-12T02:45:00Z') // 23:45 do dia 11 em São Paulo
+pu_d2.length === 1 && pu_d2[0].d === '2027-03-11' ? ok('perto da meia-noite usa a data local') : bad('meia-noite', JSON.stringify(pu_d2))
+pu_r = await pu_sub('tr', 'https://push.example/b', `, 'UTC'`)
+const pu_moved = (await as('service', `select user_id from public.planner_push_subscriptions where endpoint = 'https://push.example/b'`)).rows
+pu_moved.length === 1 && pu_moved[0].user_id === U.tr ? ok('outra conta no mesmo navegador assume a assinatura') : bad('troca de conta', JSON.stringify(pu_moved))
+await as('tr', `update public.planner_push_subscriptions set enabled = false`)
+;(await pu_due('2027-03-12T07:10:00Z')).length === 0 ? ok('desativado: não sai') : bad('desativado', '')
+await expectOk('remove a própria assinatura', 'tr', `delete from public.planner_push_subscriptions`)
+
 console.log(`\n${pass} ok, ${fail} falha(s)`)
 process.exit(fail ? 1 : 0)

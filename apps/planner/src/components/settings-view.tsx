@@ -22,8 +22,10 @@ import { NativeSelect, NativeSelectOption } from "@euaggelion/ui/components/nati
 import { LINK_VERSIONS } from "@euaggelion/reading"
 
 import { useAccount } from "@/components/account-provider"
+import { RemindersCard } from "@/components/reminders-card"
 import { BackupError, deleteAllData, deleteAllSyncedData, exportBackup, importBackup } from "@/lib/backup"
 import { BASE_PATH } from "@/lib/links"
+import { disableReminders } from "@/lib/push"
 import { pendingCount } from "@/lib/sync"
 import { useIsClient, usePreferences } from "@/lib/hooks"
 import { localToday, requestPersistentStorage, setPreference, type Preferences } from "@/lib/store"
@@ -77,6 +79,8 @@ export function SettingsView() {
 
       <AccountCard />
 
+      <RemindersCard />
+
       <DataCard />
     </div>
   )
@@ -127,7 +131,18 @@ function AccountCard() {
           <Button variant="outline" onClick={syncNow} disabled={status === "syncing"}>
             <RefreshCwIcon className={status === "syncing" ? "animate-spin" : undefined} /> Sincronizar agora
           </Button>
-          <form action={`${BASE_PATH}/auth/signout`} method="post">
+          <form
+            action={`${BASE_PATH}/auth/signout`}
+            method="post"
+            onSubmit={(event) => {
+              // Desliga os lembretes deste aparelho antes de sair
+              event.preventDefault()
+              const form = event.currentTarget
+              disableReminders()
+                .catch(() => {})
+                .finally(() => form.submit())
+            }}
+          >
             <Button type="submit" variant="ghost">
               <LogOutIcon /> Sair
             </Button>

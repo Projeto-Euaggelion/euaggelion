@@ -3,7 +3,25 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Database = {
   
-  "public": {
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
           Tables: {
             "app_memberships": {
                   Row: {
@@ -160,6 +178,34 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"planner_push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"enabled": boolean,"endpoint": string,"failures": number,"id": string,"last_sent_on": string | null,"p256dh": string,"remind_at": string,"time_zone": string,"updated_at": string,"user_agent": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"enabled"?: boolean,"endpoint": string,"failures"?: number,"id"?: string,"last_sent_on"?: string | null,"p256dh": string,"remind_at"?: string,"time_zone": string,"updated_at"?: string,"user_agent"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"enabled"?: boolean,"endpoint"?: string,"failures"?: number,"id"?: string,"last_sent_on"?: string | null,"p256dh"?: string,"remind_at"?: string,"time_zone"?: string,"updated_at"?: string,"user_agent"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"planner_records": {
+                  Row: {
+                    "data": NonNullable<Json>,"deleted_at": string | null,"id": string,"kind": Database["public"]['Enums']["planner_record_kind"],"server_seq": number,"server_updated_at": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "data": NonNullable<Json>,"deleted_at"?: string | null,"id": string,"kind": Database["public"]['Enums']["planner_record_kind"],"server_seq"?: number,"server_updated_at"?: string,"updated_at": string,"user_id"?: string
+                  }
+                  Update: {
+                    "data"?: NonNullable<Json>,"deleted_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["planner_record_kind"],"server_seq"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"profiles": {
                   Row: {
@@ -474,7 +520,7 @@ isOneToOne: false
                   ]
                 },"translation_version_overview": {
                   Row: {
-                    "can_publish": boolean | null,"created_at": string,"id": string,"is_outdated": boolean | null,"language": string,"open_source_threads": number | null,"open_target_threads": number | null,"published_at": string | null,"reviewer_id": string | null,"segments_approved": number | null,"segments_discussion": number | null,"segments_original": number | null,"segments_review": number | null,"segments_total": number | null,"segments_translation": number | null,"source_version_id": string,"status": Database["public"]['Enums']["version_status"],"translation_id": string,"translator_id": string | null,"version": number,"work_id": string
+                    "can_publish": boolean | null,"created_at": string,"id": string,"is_outdated": boolean | null,"language": string,"open_source_threads": number,"open_target_threads": number,"published_at": string | null,"reviewer_id": string | null,"segments_approved": number,"segments_discussion": number,"segments_original": number,"segments_review": number,"segments_total": number,"segments_translation": number,"source_version_id": string,"status": Database["public"]['Enums']["version_status"],"translation_id": string,"translator_id": string | null,"version": number,"work_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -552,6 +598,33 @@ isOneToOne: false
 "create_work":
 { Args: { "p_author_id": string,"p_credits"?: string,"p_date_precision"?: Database["public"]['Enums']["date_precision"],"p_date_text"?: string,"p_frontmatter": Json,"p_mdx": string,"p_segments": Json,"p_slug": string,"p_source"?: string,"p_type": Database["public"]['Enums']["work_type"] }; Returns: string
                            },
+"planner_due_reminders":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "auth": string,"endpoint": string,"failures": number,"id": string,"local_date": string,"p256dh": string,"time_zone": string,"user_id": string
+            }[]
+                           },
+"planner_push_subscribe":
+{ Args: { "p_auth": string,"p_enabled"?: boolean,"p_endpoint": string,"p_p256dh": string,"p_remind_at"?: string,"p_replaces"?: string,"p_time_zone"?: string,"p_user_agent"?: string }; Returns: {
+              "auth": string,
+"created_at": string,
+"enabled": boolean,
+"endpoint": string,
+"failures": number,
+"id": string,
+"last_sent_on": string | null,
+"p256dh": string,
+"remind_at": string,
+"time_zone": string,
+"updated_at": string,
+"user_agent": string | null,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "planner_push_subscriptions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "planner_sync":
 { Args: { "p_changes": Json,"p_limit"?: number,"p_since"?: number }; Returns: Json
                            },
@@ -679,7 +752,11 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "public": {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
           Enums: {
             "date_precision": ["year", "month", "day"],"euaggelion_app": ["site", "luther", "planner", "commentary", "reader", "dictionary", "chronology", "atlas"],"luther_role": ["admin", "translator", "reviewer"],"notification_kind": ["mention", "reply", "thread_resolved"],"planner_record_kind": ["custom_plan", "enrollment", "check", "session"],"revision_origin": ["ai", "human"],"segment_kind": ["title", "description", "heading", "paragraph", "list_item", "quote", "footnote", "attribute"],"segment_stage": ["original", "translation", "review", "discussion", "approved"],"thread_side": ["source", "target"],"thread_status": ["open", "resolved"],"version_status": ["in_progress", "published", "archived"],"work_status": ["draft", "active", "archived"],"work_type": ["sermon", "article", "commentary"]
           }

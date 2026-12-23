@@ -41,7 +41,7 @@ export interface Enrollment extends Syncable {
   weekdays: Weekday[]
   missedPolicy: MissedPolicy
   pauses: Pause[]
-  /** Horário do lembrete ("07:30"), usado na fase 3. */
+  /** Reservado: os lembretes (fase 3) têm horário por aparelho, em planner_push_subscriptions. */
   reminderTime?: string
   timeZone: string
   status: EnrollmentStatus
