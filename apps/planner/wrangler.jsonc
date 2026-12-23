@@ -1,0 +1,26 @@
+// Worker da Leitura Bíblica (apps/planner). Build e deploy: pnpm --filter planner cf:deploy
+// Enquanto estiver no subdomínio, responde por leiturabiblica.euaggelion.com.br (custom domain, com
+// PLANNER_BASE_PATH vazio no build). Na migração para euaggelion.com.br/leiturabiblica: build com
+// PLANNER_BASE_PATH=/leiturabiblica, troque "routes" pelas rotas do domínio principal (como no
+// Luther) e redirecione o subdomínio.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "euaggelion-planner",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Ver apps/luther/wrangler.jsonc: sem isto, next-themes quebra com "__name is not defined"
+  "keep_names": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "euaggelion-planner" }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "leiturabiblica.euaggelion.com.br", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "vars": {
+    "EUAGGELION_URL": "https://euaggelion.com.br"
+  }
+}

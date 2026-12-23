@@ -25,10 +25,19 @@ interface AppShellProps {
   currentApp: EuaggelionAppId
   /** Sidebar interna: navegação e funções do app aberto. */
   sidebar: React.ReactNode
-  /** Conta logada (só dados de exibição). */
-  user: ShellUser
+  /** Conta logada (só dados de exibição); `null` sem login, nos apps que não o exigem. */
+  user: ShellUser | null
+  /** Para onde "Entrar" leva quando não há login (sem ele, o menu não oferece entrar). */
+  signInHref?: string
   /** Apps que o usuário pode abrir, decididos no servidor. */
   apps: EuaggelionAppId[]
+  /**
+   * Endereço de cada app no trilho (`resolveAppLinks`). Sem ele, o caminho de cada app no domínio;
+   * um app servido em outro domínio passa endereços absolutos.
+   */
+  links?: Partial<Record<EuaggelionAppId, string>>
+  /** Destino da marca do Euaggelion (padrão: "/"). */
+  homeHref?: string
   children: React.ReactNode
 }
 
@@ -36,11 +45,11 @@ interface AppShellProps {
  * Shell comum a todas as aplicações do Euaggelion:
  * trilho externo (apps do projeto) + sidebar interna (navegação do app) + conteúdo.
  */
-export function AppShell({ currentApp, sidebar, user, apps, children }: AppShellProps) {
+export function AppShell({ currentApp, sidebar, user, signInHref, apps, links, homeHref = "/", children }: AppShellProps) {
   return (
     <SidebarProvider style={{ "--sidebar-width": "320px" } as React.CSSProperties}>
       <Sidebar collapsible="icon" className="overflow-hidden *:data-[sidebar=sidebar]:flex-row">
-        <AppRail currentApp={currentApp} user={user} apps={apps} />
+        <AppRail currentApp={currentApp} user={user} signInHref={signInHref} apps={apps} links={links} homeHref={homeHref} />
         <Sidebar collapsible="none" className="hidden flex-1 md:flex">
           {sidebar}
         </Sidebar>
@@ -50,7 +59,14 @@ export function AppShell({ currentApp, sidebar, user, apps, children }: AppShell
   )
 }
 
-function AppRail({ currentApp, user, apps }: { currentApp: EuaggelionAppId; user: ShellUser; apps: EuaggelionAppId[] }) {
+function AppRail({
+  currentApp,
+  user,
+  signInHref,
+  apps,
+  links,
+  homeHref,
+}: Pick<AppShellProps, "currentApp" | "user" | "signInHref" | "apps" | "links"> & { homeHref: string }) {
   const visible = EUAGGELION_APPS.filter((app) => apps.includes(app.id))
   return (
     <Sidebar collapsible="none" className="w-[calc(var(--sidebar-width-icon)+1px)]! border-r">
@@ -58,7 +74,7 @@ function AppRail({ currentApp, user, apps }: { currentApp: EuaggelionAppId; user
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
-              <a href="/" aria-label="Projeto Euaggelion">
+              <a href={homeHref} aria-label="Projeto Euaggelion">
                 <EuaggelionMark />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">Euaggelion</span>
@@ -98,7 +114,7 @@ function AppRail({ currentApp, user, apps }: { currentApp: EuaggelionAppId; user
                       )}
                     >
                       {/* Entre zonas a navegação é "hard": <a>, não <Link> */}
-                      <a href={soon ? undefined : app.path} aria-disabled={soon || undefined}>
+                      <a href={soon ? undefined : (links?.[app.id] ?? app.path)} aria-disabled={soon || undefined}>
                         <app.icon />
                         <span>{app.name}</span>
                       </a>
@@ -111,7 +127,7 @@ function AppRail({ currentApp, user, apps }: { currentApp: EuaggelionAppId; user
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={user} />
+        <NavUser user={user} signInHref={signInHref} />
       </SidebarFooter>
     </Sidebar>
   )

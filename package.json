@@ -9,6 +9,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "dev:luther": "pnpm --filter luther dev",
+    "dev:planner": "pnpm --filter planner dev",
     "import:convert": "pnpm --filter @euaggelion/importer convert --",
     "import:apply": "pnpm --filter @euaggelion/importer apply --",
     "graph": "GRAPHIFY_BACKEND=none graphify update ."

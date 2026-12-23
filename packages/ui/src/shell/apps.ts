@@ -5,6 +5,7 @@
  */
 import {
   BookOpenTextIcon,
+  CalendarCheckIcon,
   GlobeIcon,
   HistoryIcon,
   LanguagesIcon,
@@ -30,6 +31,7 @@ export interface EuaggelionApp {
 const PRESENTATION: Record<EuaggelionAppId, { name: string; description: string; icon: LucideIcon }> = {
   site: { name: "Euaggelion", description: "Site público", icon: GlobeIcon },
   luther: { name: "Luther", description: "Tradução e revisão", icon: LanguagesIcon },
+  planner: { name: "Leitura Bíblica", description: "Planos de leitura", icon: CalendarCheckIcon },
   commentary: { name: "Comentário bíblico", description: "Comentários clássicos", icon: MessageSquareQuoteIcon },
   reader: { name: "Leitor bíblico", description: "Leitura das Escrituras", icon: BookOpenTextIcon },
   dictionary: { name: "Dicionário", description: "Verbetes bíblicos", icon: LibraryBigIcon },

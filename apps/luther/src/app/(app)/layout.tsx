@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 
 import { getAccessibleApps } from "@euaggelion/auth/access"
+import { resolveAppLinks } from "@euaggelion/db/apps"
 import { AppShell } from "@euaggelion/ui/shell/app-shell"
 
 import { LutherSidebar } from "@/components/luther-sidebar"
@@ -25,6 +26,7 @@ async function LutherGate({ children }: { children: React.ReactNode }) {
       sidebar={<LutherSidebar canManageCatalog={canManageCatalog} canManageTeam={canManageTeam} />}
       user={{ name: account.name, email: account.email }}
       apps={apps}
+      links={resolveAppLinks({ overrides: process.env.EUAGGELION_APP_URLS })}
     >
       {children}
     </AppShell>

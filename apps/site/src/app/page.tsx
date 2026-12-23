@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { getAccessibleApps, getAccount } from "@euaggelion/auth/access"
 import { Button } from "@euaggelion/ui/components/button"
 import { EuaggelionMark } from "@euaggelion/ui/shell/app-shell"
+import { resolveAppLinks } from "@euaggelion/db/apps"
 import { EUAGGELION_APPS } from "@euaggelion/ui/shell/apps"
 
 // Página provisória: o site público ainda será construído.
@@ -53,12 +54,13 @@ async function AccountArea() {
 async function AppList() {
   const allowed: string[] = await getAccessibleApps().catch(() => [])
   const apps = EUAGGELION_APPS.filter((a) => a.id !== "site" && allowed.includes(a.id))
+  const links = resolveAppLinks({ overrides: process.env.EUAGGELION_APP_URLS })
   return (
     <section className="mt-16 grid gap-3 sm:grid-cols-2">
       {apps.map((app) => (
         <a
           key={app.id}
-          href={app.status === "soon" ? undefined : app.path}
+          href={app.status === "soon" ? undefined : links[app.id]}
           aria-disabled={app.status === "soon" || undefined}
           className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 aria-disabled:pointer-events-none aria-disabled:opacity-50"
         >

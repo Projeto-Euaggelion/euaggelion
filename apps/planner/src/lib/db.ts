@@ -1,0 +1,120 @@
+import Dexie, { type EntityTable } from "dexie"
+
+import type { LocalDate, MissedPolicy, Pause, PlanDay, PlanOrder, Weekday } from "@euaggelion/reading"
+
+/*
+ * Banco local (IndexedDB, via Dexie): a fonte da verdade no aparelho. Todo registro sincronizável
+ * tem id UUID v7, `updatedAt` e exclusão lógica (`deletedAt`); `syncedAt` vazio marca o que ainda
+ * não foi enviado (fase 2).
+ */
+
+interface Syncable {
+  id: string
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string
+  syncedAt?: string
+}
+
+/** Plano criado pela pessoa (gerado ou manual). */
+export interface CustomPlan extends Syncable {
+  title: string
+  description?: string
+  days: PlanDay[]
+  source: { kind: "generated"; order: PlanOrder } | { kind: "manual" }
+}
+
+export type EnrollmentStatus = "active" | "completed" | "abandoned"
+
+/** Uma pessoa lendo um plano: a cópia dos dias e a configuração do calendário. */
+export interface Enrollment extends Syncable {
+  planKind: "catalog" | "custom"
+  /** Slug do catálogo ou id do plano personalizado. */
+  planId: string
+  title: string
+  /** Rótulo da duração escolhida ("1 ano", "90 dias"…), para exibição. */
+  durationLabel?: string
+  order?: PlanOrder
+  days: PlanDay[]
+  generatorVersion?: number
+  startDate: LocalDate
+  weekdays: Weekday[]
+  missedPolicy: MissedPolicy
+  pauses: Pause[]
+  /** Horário do lembrete ("07:30"), usado na fase 3. */
+  reminderTime?: string
+  timeZone: string
+  status: EnrollmentStatus
+  completedAt?: string
+}
+
+/** Uma leitura marcada como lida. Desmarcar grava `deletedAt` (nunca apaga). */
+export interface Check extends Syncable {
+  enrollmentId: string
+  dayIndex: number
+  readingIndex: number
+  localDate: LocalDate
+}
+
+/** Tempo de leitura (cronometrado ou lançado à mão). */
+export interface ReadingSession extends Syncable {
+  enrollmentId?: string
+  dayIndex?: number
+  localDate: LocalDate
+  startedAt?: string
+  endedAt?: string
+  durationSec: number
+  source: "timer" | "manual"
+}
+
+/** O cronômetro em andamento (no máximo um por aparelho). Sobrevive ao fechar a aba. */
+export interface ActiveTimer {
+  id: "current"
+  enrollmentId: string
+  dayIndex: number
+  /** Início, em ms desde a época. */
+  startedAt: number
+  /** Tempo pausado acumulado, em ms. */
+  pausedMs: number
+  /** Desde quando está pausado (ms), se estiver. */
+  pausedAt?: number
+}
+
+export interface Setting {
+  key: string
+  value: unknown
+}
+
+export class PlannerDatabase extends Dexie {
+  customPlans!: EntityTable<CustomPlan, "id">
+  enrollments!: EntityTable<Enrollment, "id">
+  checks!: EntityTable<Check, "id">
+  sessions!: EntityTable<ReadingSession, "id">
+  timer!: EntityTable<ActiveTimer, "id">
+  settings!: EntityTable<Setting, "key">
+
+  constructor(name = "euaggelion-planner") {
+    super(name)
+    this.version(1).stores({
+      customPlans: "id, updatedAt",
+      enrollments: "id, status, updatedAt",
+      checks: "id, enrollmentId, [enrollmentId+dayIndex], localDate, updatedAt",
+      sessions: "id, enrollmentId, localDate, updatedAt",
+      timer: "id",
+      settings: "key",
+    })
+  }
+}
+
+let instance: PlannerDatabase | undefined
+
+/** O banco do aparelho (criado sob demanda, só no navegador). */
+export function plannerDb(): PlannerDatabase {
+  instance ??= new PlannerDatabase()
+  return instance
+}
+
+/** Para testes: troca o banco (ex.: um por teste). */
+export function setPlannerDb(db: PlannerDatabase): void {
+  instance = db
+}

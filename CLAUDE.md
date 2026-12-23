@@ -30,6 +30,7 @@ textos de autores clássicos do cristianismo (sermões, artigos e comentários).
 ```
 apps/site        Zona principal (/): site público, /login único, rotas de auth, /sem-acesso
 apps/luther      Zona /luther: tradução/revisão (só para a equipe)
+apps/planner     Leitura Bíblica (planos de leitura): público, sem conta na fase 1 (IndexedDB)
 apps/…           Demais apps (comentário, leitor, cronologia, atlas…), cada um na sua zona
 packages/ui      UI compartilhada: shadcn/ui, tema, tokens e o shell dos apps
 packages/auth    Autenticação/autorização (somente servidor): clientes Supabase, proxy, DAL
@@ -105,8 +106,13 @@ ativa. Os papéis do Luther são `admin`, `translator` e `reviewer`.
     `getAccessibleApps()`. Apps com `status: "soon"` aparecem desabilitados.
   - **Sidebar interna**: navegação e funções do app aberto. Cada app fornece a sua (ex.:
     `apps/luther/src/components/luther-sidebar.tsx`).
-  - `AppShell` (`currentApp`, `sidebar`, `user` = { name, email }, `apps`) compõe os dois níveis. `AppHeader` é o cabeçalho
-    padrão da área de conteúdo. `NavUser` é o menu do usuário (perfil, notificações, tema, sair → `/auth/signout`).
+  - `AppShell` (`currentApp`, `sidebar`, `user` = { name, email } ou `null`, `apps`, `links?`, `homeHref?`,
+    `signInHref?`) compõe os dois níveis. `AppHeader` é o cabeçalho padrão da área de conteúdo. `NavUser` é o
+    menu do usuário (perfil, notificações, tema, sair → `/auth/signout`); sem conta (`user: null`) mostra
+    "Sem conta", o tema e, com `signInHref`, "Entrar".
+  - Links do trilho: `resolveAppLinks({ origin, overrides })` (`@euaggelion/db/apps`).
+    `EUAGGELION_APP_URLS` (`planner=https://leiturabiblica…`) aponta os apps servidos fora do caminho
+    padrão; um app em outro domínio passa `origin` = `EUAGGELION_URL`.
 
 ### `content/` (acervo legado)
 
@@ -310,7 +316,7 @@ Partes portadas de [trekhleb/bible-cross-references](https://github.com/trekhleb
   `3John.1.15` (na KJV, parte de 1:14). A importação (etapa 2) remapeia esse versículo, como o
   projeto original.
 
-## Leitura Bíblica (`packages/reading`, futuro `apps/leitura`)
+## Leitura Bíblica (`apps/planner` + `packages/reading`)
 
 Planner de leitura bíblica: em `leiturabiblica.euaggelion.com.br` e, depois da migração,
 `euaggelion.com.br/leiturabiblica`. App público; funciona sem conta (IndexedDB) e a conta só serve
@@ -348,6 +354,32 @@ versículos.
     (um link por capítulo para biblia.euaggelion.com.br, Bíblia Livre ou Almeida 1911).
 - Testes: `pnpm --filter @euaggelion/reading test` (cobertura de cada versículo uma vez em todas as
   ordens e durações, ordem cronológica preservada, calendário, sequência, estatísticas).
+
+**App (`apps/planner`, fase 1):** id `planner` no registro (`/leiturabiblica`, `public`), porta 3002
+(`pnpm dev:planner`). Testes: `pnpm --filter planner test` (camada de dados com `fake-indexeddb`).
+- **Tudo no aparelho:** Dexie (`src/lib/db.ts`): `customPlans`, `enrollments` (com a cópia dos dias
+  e o calendário), `checks` (uma por passagem lida), `sessions` (tempo), `timer` (o cronômetro em
+  andamento) e `settings`. Ids UUID v7, `updatedAt`, exclusão lógica (`deletedAt`) e `syncedAt` já
+  preparados para a sincronização da fase 2. Escritas só por `src/lib/store.ts`; leituras ao vivo
+  por `useLiveQuery` (`src/lib/hooks.ts`); cálculos puros em `src/lib/derived.ts`.
+- **Páginas estáticas** (SSG), renderizadas no client a partir do banco local. O detalhe de um plano é
+  `/plano?id=…` (query, não caminho: o id só existe no aparelho). Formulários que usam a data de hoje
+  ficam em `<ClientOnly>` (no HTML do build sairiam com a data do build).
+- Telas: `/` Hoje (cartão do dia, cronômetro, chips, barras da semana), `/planos` (catálogo:
+  `src/lib/catalog.ts`), `/planos/[slug]` (duração e calendário, prévia), `/planos/novo` (gerar por
+  livros ou digitar os dias), `/meus-planos`, `/plano`, `/estatisticas` (gêneros), `/configuracoes`
+  (versão dos links, início da semana, backup JSON, apagar tudo).
+- **Cronômetro:** "Iniciar leitura" abre o texto e liga o cronômetro (guardado no banco: sobrevive a
+  fechar a aba; pausa/descarte). "Concluí" grava o tempo sozinho e marca as passagens pendentes
+  (`finishTimer`); só acima de 2 h abre o diálogo para conferir. "Já li" registra sem cronômetro
+  (tempo opcional).
+- **PWA:** `app/manifest.ts` e `public/sw.js` escrito à mão (sem Serwist). Na instalação o SW guarda
+  as páginas e os arquivos que o HTML de cada uma carrega; navegação rede-primeiro, `/_next/static`
+  cache-primeiro. Ao mudar a lista de páginas ou a estratégia, suba `VERSION` no `sw.js`.
+  `navigator.storage.persist()` é pedido ao começar um plano (o Safari apaga após 7 dias sem uso).
+- **basePath** por `PLANNER_BASE_PATH` (vazio no subdomínio; `/leiturabiblica` depois da migração).
+  Os links para os outros apps usam `EUAGGELION_URL` (absolutos enquanto estiver no subdomínio).
+- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fases 2–4.
 
 ## Supabase
 
@@ -390,6 +422,7 @@ versículos.
 | `…120900_works_management` | `create_work` (obra + v1 do original, atômico); nova versão do original sincroniza título/descrição da obra |
 | `…121000_version_contributors` | etapa em `segment_revisions`; `version_contributors()`; colaboradores congelados na publicação e expostos ao site |
 | `…121100_luther_admin_guard` | trigger: o Luther nunca fica sem admin ativo (rebaixar/desativar/remover o último é recusado) |
+| `20261223120000_planner_app` | `euaggelion_app` ganha `planner` (Leitura Bíblica, público) |
 
 **Regras aplicadas no banco:**
 - transições de etapa válidas e o papel exigido para cada uma;
@@ -511,6 +544,7 @@ scripts `cf:build`, `cf:preview` (roda o Worker localmente no `workerd`), `cf:de
 |---|---|---|
 | `euaggelion-site` | `euaggelion.com.br/*` | zona principal |
 | `euaggelion-luther` | `euaggelion.com.br/luther`, `euaggelion.com.br/luther/*` | a mais específica vence |
+| `euaggelion-planner` | custom domain `leiturabiblica.euaggelion.com.br` | `PLANNER_BASE_PATH` vazio; na migração, rotas `/leiturabiblica*` e build com o basePath |
 
 `workers_dev` e `preview_urls` ficam desligados: os Workers só respondem pelo domínio.
 
