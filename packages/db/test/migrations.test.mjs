@@ -291,5 +291,69 @@ await as('tr', `update public.planner_push_subscriptions set enabled = false`)
 ;(await pu_due('2027-03-12T07:10:00Z')).length === 0 ? ok('desativado: não sai') : bad('desativado', '')
 await expectOk('remove a própria assinatura', 'tr', `delete from public.planner_push_subscriptions`)
 
+// --- Tokens (lepto) e recompensas da Leitura Bíblica -----------------------------
+console.log('\nTokens (recompensas da Leitura Bíblica)')
+const tk_E = '01950000-0000-7000-8000-00000000000e', tk_E2 = '01950000-0000-7000-8000-0000000000e2'
+const tk_enr = (id, days, extra = {}) => ({ kind: 'enrollment', id, data: { id, title: 'Capa a capa', days, status: 'active', ...extra }, updated_at: new Date().toISOString(), deleted_at: null })
+let tk_n = 0
+const tk_chk = (enrollmentId, dayIndex, readingIndex, deleted = false) => {
+  tk_n += 1
+  const id = `01950000-0000-7000-9000-${String(tk_n).padStart(12, '0')}`
+  return { kind: 'check', id, data: { id, enrollmentId, dayIndex, readingIndex, localDate: '2027-03-01' }, updated_at: new Date().toISOString(), deleted_at: deleted ? new Date().toISOString() : null }
+}
+const tk_sync = (who, changes) => as(who, `select public.planner_sync($1::jsonb, 0)`, [JSON.stringify(changes)])
+const tk_claim = (who) => as(who, `select public.planner_claim_rewards() as r`).then((x) => x.rows[0].r)
+const tk_days = Array.from({ length: 15 }, (_, i) => ({ readings: i === 1 ? ['Gen.2', 'Ps.1'] : [`Gen.${i + 1}`] }))
+await tk_sync('rev', [tk_enr(tk_E, tk_days), tk_chk(tk_E, 0, 0), tk_chk(tk_E, 1, 0), tk_chk(tk_E, 2, 0, true)])
+let tk_r = await tk_claim('rev')
+tk_r.awarded === 1 && tk_r.balance === 1 && tk_r.pending === 0 ? ok('dia concluído paga 1 lepto; dia em parte ou desmarcado, não') : bad('primeira recompensa', JSON.stringify(tk_r))
+tk_r = await tk_claim('rev')
+tk_r.awarded === 0 && tk_r.balance === 1 ? ok('o mesmo dia não paga duas vezes') : bad('idempotência', JSON.stringify(tk_r))
+await tk_sync('rev', [tk_chk(tk_E, 1, 1)])
+tk_r = await tk_claim('rev')
+tk_r.awarded === 1 && tk_r.balance === 2 ? ok('dia com duas leituras paga ao completar a segunda') : bad('duas leituras', JSON.stringify(tk_r))
+await tk_sync('rev', [tk_chk(tk_E, 1, 5), tk_chk(tk_E, 3, 7)])
+tk_r = await tk_claim('rev')
+tk_r.awarded === 0 ? ok('índice de leitura inexistente não completa o dia') : bad('índice inválido', JSON.stringify(tk_r))
+await tk_sync('rev', Array.from({ length: 12 }, (_, i) => tk_chk(tk_E, i + 3, 0)))
+tk_r = await tk_claim('rev')
+tk_r.awarded === 8 && tk_r.pending === 4 && tk_r.balance === 10 ? ok('limite de 10 por dia; o excedente fica pendente') : bad('limite diário', JSON.stringify(tk_r))
+await as('service', `alter table public.token_transactions disable trigger token_transactions_immutable; update public.token_transactions set created_at = created_at - interval '1 day'; alter table public.token_transactions enable trigger token_transactions_immutable;`)
+const tk_tx = (await as('rev', `select reason, amount, metadata->>'dayIndex' as d from public.token_transactions order by created_at`)).rows
+tk_tx.length === 10 && tk_tx.every((t) => t.reason === 'planner.day_completed' && Number(t.amount) === 1) ? ok('cada lepto pago é uma transação registrada da conta') : bad('extrato', JSON.stringify(tk_tx.slice(0, 2)))
+await expectErr('transações são imutáveis', 'service', `update public.token_transactions set amount = 99`, 'imutável')
+await expectErr('transações não são apagadas', 'service', `delete from public.token_movements`, 'imutável')
+await expectErr('lepto só muda de carteira', 'service', `update public.tokens set minted_at = now()`, 'só muda de carteira')
+await expectErr('a conta não grava no livro-razão', 'rev', `insert into public.token_transactions (kind, to_wallet, amount, reason) select 'mint', id, 1000, 'x.y' from public.wallets`, 'permission denied')
+await expectErr('a conta não move leptos', 'rev', `update public.tokens set wallet_id = wallet_id`, 'permission denied')
+await expectErr('a conta não chama as operações internas', 'rev', `select private.token_reward('${U.rev}', 100, 'planner', 'planner.day_completed', 'x')`, 'permission denied')
+const tk_mine = (await as('rev', `select count(*)::int as n from public.tokens`)).rows[0].n
+const tk_others = (await as('tr', `select count(*)::int as n from public.tokens`)).rows[0].n
+tk_mine === 10 && tk_others === 0 ? ok('cada conta vê só os próprios leptos') : bad('RLS tokens', `${tk_mine}/${tk_others}`)
+;(await as('tr', `select count(*)::int as n from public.token_transactions`)).rows[0].n === 0 ? ok('e só as próprias transações') : bad('RLS transações', '')
+const tk_serials = (await as('service', `select count(distinct id)::int as d, count(*)::int as n from public.tokens`)).rows[0]
+tk_serials.d === tk_serials.n && tk_serials.n >= 10 ? ok('cada lepto tem número de série único') : bad('séries', JSON.stringify(tk_serials))
+const tk_supply = (await as('anon', `select minted::int, treasury::int, circulating::int from public.token_supply`)).rows[0]
+tk_supply.minted === tk_supply.treasury + tk_supply.circulating && tk_supply.circulating === 10 ? ok('oferta pública: emitido = tesouro + em circulação') : bad('token_supply', JSON.stringify(tk_supply))
+const tk_mints = (await as('service', `select count(*)::int as n from public.token_transactions where kind = 'mint'`)).rows[0].n
+tk_mints >= 1 ? ok('o tesouro emite o que falta (transação mint)') : bad('mint', '')
+// tesouro com saldo: paga sem emitir
+await as('service', `select private.token_mint(50, 'treasury.test')`)
+tk_r = await tk_claim('rev')
+const tk_mints2 = (await as('service', `select count(*)::int as n from public.token_transactions where kind = 'mint'`)).rows[0].n
+tk_r.awarded === 4 && tk_mints2 === tk_mints + 1 ? ok('no dia seguinte paga o pendente, do saldo do tesouro') : bad('pendente/tesouro', JSON.stringify(tk_r))
+// recomeçar o plano (ciclo novo) paga de novo; plano excluído não paga
+await tk_sync('rev', [{ ...tk_enr(tk_E, tk_days, { cycle: 1 }), updated_at: new Date(Date.now() + 1000).toISOString() }])
+tk_r = await tk_claim('rev')
+tk_r.awarded === 10 ? ok('plano recomeçado (novo ciclo) paga de novo') : bad('ciclo', JSON.stringify(tk_r))
+await tk_sync('rev', [{ ...tk_enr(tk_E2, tk_days), deleted_at: new Date().toISOString() }, tk_chk(tk_E2, 0, 0)])
+await as('service', `alter table public.token_transactions disable trigger token_transactions_immutable; update public.token_transactions set created_at = created_at - interval '2 day'; alter table public.token_transactions enable trigger token_transactions_immutable;`)
+tk_r = await tk_claim('rev')
+tk_r.awarded === 4 ? ok('plano excluído não paga (só o pendente do ciclo novo)') : bad('plano excluído', JSON.stringify(tk_r))
+const tk_w = (await as('rev', `select public.my_wallet(5) as w`)).rows[0].w
+tk_w.balance === 28 && tk_w.transactions.length === 5 && tk_w.transactions[0].direction === 'in' && tk_w.transactions[0].tokens.length === 1
+  ? ok('my_wallet: saldo e extrato com o número de série') : bad('my_wallet', JSON.stringify(tk_w).slice(0, 300))
+await expectErr('anon não recebe leptos', 'anon', `select public.planner_claim_rewards()`, 'permission denied')
+
 console.log(`\n${pass} ok, ${fail} falha(s)`)
 process.exit(fail ? 1 : 0)
