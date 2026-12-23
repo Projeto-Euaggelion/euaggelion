@@ -35,6 +35,7 @@ packages/ui      UI compartilhada: shadcn/ui, tema, tokens e o shell dos apps
 packages/auth    Autenticação/autorização (somente servidor): clientes Supabase, proxy, DAL
 packages/mdx     Convenções MDX: schema do frontmatter, parser/segmentador, componentes
 packages/bible   Núcleo bíblico: livros, versificação, nomes pt-BR/en, referências (sem dados)
+packages/reading Motor dos planos de leitura (app Leitura Bíblica): ordens, gerador, calendário
 packages/db      Registro dos apps (ids, caminhos, acesso), tipos gerados do Supabase
 packages/importer Conversão do acervo legado (content/) para MDX e importação no Supabase
 supabase/        Migrations (Supabase CLI)
@@ -308,6 +309,27 @@ Partes portadas de [trekhleb/bible-cross-references](https://github.com/trekhleb
 - Conferido com as 344.799 referências cruzadas do OpenBible: todas são lidas, exceto 5 que citam
   `3John.1.15` (na KJV, parte de 1:14). A importação (etapa 2) remapeia esse versículo, como o
   projeto original.
+
+## Leitura Bíblica (`packages/reading`, futuro `apps/leitura`)
+
+Planner de leitura bíblica: em `leiturabiblica.euaggelion.com.br` e, depois da migração,
+`euaggelion.com.br/leiturabiblica`. App público; funciona sem conta (IndexedDB) e a conta só serve
+para sincronizar. Escopo combinado:
+- **Fase 1 (local):** planos, configuração, leitura do dia (só as passagens, com links para
+  biblia.euaggelion.com.br), cronômetro, progresso, sequência de dias, estatísticas, PWA offline.
+- **Fase 2:** conta (cadastro aberto por magic link; acesso por app continua granular) e sincronização.
+- **Fase 3:** lembretes push (só com conta). **Fase 4:** gamificação e compartilhamento.
+
+Planos em dois eixos: **ordem** (capa a capa, cronológica, mista, M'Cheyne, por gêneros) ×
+**duração** (30, 90 ou 100 dias, anual, bienal). O gerador distribui a ordem pelos dias equilibrando
+versículos.
+
+- **Sequência cronológica** (`src/chronological.ts`): trechos em ordem dos acontecimentos, por era;
+  narrativas paralelas lidas em sequência (Samuel/Reis e Crônicas; Evangelhos em harmonia), profetas
+  e salmos no período provável, cartas dentro de Atos. As posições disputadas têm `note` com a
+  alternativa. É rascunho editorial, **pendente de revisão**. O teste garante que cada versículo
+  aparece exatamente uma vez.
+- Testes: `pnpm --filter @euaggelion/reading test`.
 
 ## Supabase
 
