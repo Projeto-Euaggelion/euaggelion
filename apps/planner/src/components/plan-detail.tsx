@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { MoreHorizontalIcon, PauseIcon, PlayIcon, RotateCcwIcon, Settings2Icon, Trash2Icon } from "lucide-react"
+import { MoreHorizontalIcon, PauseIcon, PlayIcon, RotateCcwIcon, Settings2Icon, Trash2Icon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@euaggelion/ui/components/badge"
@@ -28,6 +28,9 @@ import { Progress } from "@euaggelion/ui/components/progress"
 import { Skeleton } from "@euaggelion/ui/components/skeleton"
 
 import { DayCard } from "@/components/day-card"
+import type { Enrollment } from "@/lib/db"
+import { encodeSharedPlan, PLAN_LINK_PATH, sharedPlanFrom } from "@/lib/plan-link"
+import { publicAppUrl, shareLink } from "@/lib/share"
 import { PlanCalendar } from "@/components/plan-calendar"
 import { ScheduleFields, type ScheduleValues } from "@/components/schedule-fields"
 import { formatDate, formatDuration, percent } from "@/lib/format"
@@ -140,6 +143,9 @@ function PlanActions({ view }: { view: EnrollmentView }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void sharePlan(enrollment)}>
+            <UsersIcon /> Leia comigo (compartilhar)
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setEditing(true)}>
             <Settings2Icon /> Ajustar calendário
           </DropdownMenuItem>
@@ -263,4 +269,15 @@ function fromEnrollment({ enrollment }: EnrollmentView): ScheduleValues {
     missedPolicy: enrollment.missedPolicy,
     reminderTime: enrollment.reminderTime ?? "",
   }
+}
+
+/** "Leia comigo": link com o plano e o calendário (nada vai ao servidor). */
+async function sharePlan(enrollment: Enrollment) {
+  const url = `${publicAppUrl(PLAN_LINK_PATH)}#${await encodeSharedPlan(sharedPlanFrom(enrollment))}`
+  const outcome = await shareLink(
+    url,
+    enrollment.title,
+    `Vamos ler a Bíblia juntos? Plano "${enrollment.title}" na Leitura Bíblica do Euaggelion:`,
+  )
+  if (outcome === "copied") toast.success("Link copiado.")
 }

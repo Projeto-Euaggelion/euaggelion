@@ -179,6 +179,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"planner_days": {
+                  Row: {
+                    "local_date": string,"outcome": Database["public"]['Enums']["planner_day_outcome"],"time_zone": string,"transaction_id": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "local_date": string,"outcome": Database["public"]['Enums']["planner_day_outcome"],"time_zone": string,"transaction_id"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "local_date"?: string,"outcome"?: Database["public"]['Enums']["planner_day_outcome"],"time_zone"?: string,"transaction_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"planner_push_subscriptions": {
                   Row: {
                     "auth": string,"created_at": string,"enabled": boolean,"endpoint": string,"failures": number,"id": string,"last_sent_on": string | null,"p256dh": string,"remind_at": string,"time_zone": string,"updated_at": string,"user_agent": string | null,"user_id": string
@@ -598,9 +612,17 @@ isOneToOne: false
 "create_work":
 { Args: { "p_author_id": string,"p_credits"?: string,"p_date_precision"?: Database["public"]['Enums']["date_precision"],"p_date_text"?: string,"p_frontmatter": Json,"p_mdx": string,"p_segments": Json,"p_slug": string,"p_source"?: string,"p_type": Database["public"]['Enums']["work_type"] }; Returns: string
                            },
+"my_wallet":
+{ Args: { "p_before"?: string,"p_limit"?: number }; Returns: Json
+                           },
 "planner_due_reminders":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "auth": string,"endpoint": string,"failures": number,"id": string,"local_date": string,"p256dh": string,"time_zone": string,"user_id": string
+            }[]
+                           },
+"planner_pending_days":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "local_date": string,"time_zone": string,"user_id": string
             }[]
                            },
 "planner_push_subscribe":
@@ -625,11 +647,17 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"planner_settle_day":
+{ Args: { "p_local_date": string,"p_metadata"?: Json,"p_status": string,"p_time_zone": string,"p_user": string }; Returns: Json
+                           },
 "planner_sync":
 { Args: { "p_changes": Json,"p_limit"?: number,"p_since"?: number }; Returns: Json
                            },
 "publish_translation_version":
 { Args: { "p_mdx": string,"p_version_id": string }; Returns: undefined
+                           },
+"token_supply":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "version_contributors":
 { Args: { "p_version_id": string }; Returns: {
@@ -638,7 +666,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "date_precision": "year"|"month"|"day","euaggelion_app": "site"|"luther"|"planner"|"commentary"|"reader"|"dictionary"|"chronology"|"atlas","luther_role": "admin"|"translator"|"reviewer","notification_kind": "mention"|"reply"|"thread_resolved","planner_record_kind": "custom_plan"|"enrollment"|"check"|"session","revision_origin": "ai"|"human","segment_kind": "title"|"description"|"heading"|"paragraph"|"list_item"|"quote"|"footnote"|"attribute","segment_stage": "original"|"translation"|"review"|"discussion"|"approved","thread_side": "source"|"target","thread_status": "open"|"resolved","version_status": "in_progress"|"published"|"archived","work_status": "draft"|"active"|"archived","work_type": "sermon"|"article"|"commentary"
+            "date_precision": "year"|"month"|"day","euaggelion_app": "site"|"luther"|"planner"|"commentary"|"reader"|"dictionary"|"chronology"|"atlas","luther_role": "admin"|"translator"|"reviewer","notification_kind": "mention"|"reply"|"thread_resolved","planner_day_outcome": "rewarded"|"read"|"charged"|"missed"|"rest"|"treasury_empty","planner_record_kind": "custom_plan"|"enrollment"|"check"|"session"|"reflection","revision_origin": "ai"|"human","segment_kind": "title"|"description"|"heading"|"paragraph"|"list_item"|"quote"|"footnote"|"attribute","segment_stage": "original"|"translation"|"review"|"discussion"|"approved","thread_side": "source"|"target","thread_status": "open"|"resolved","version_status": "in_progress"|"published"|"archived","work_status": "draft"|"active"|"archived","work_type": "sermon"|"article"|"commentary"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -758,7 +786,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "date_precision": ["year", "month", "day"],"euaggelion_app": ["site", "luther", "planner", "commentary", "reader", "dictionary", "chronology", "atlas"],"luther_role": ["admin", "translator", "reviewer"],"notification_kind": ["mention", "reply", "thread_resolved"],"planner_record_kind": ["custom_plan", "enrollment", "check", "session"],"revision_origin": ["ai", "human"],"segment_kind": ["title", "description", "heading", "paragraph", "list_item", "quote", "footnote", "attribute"],"segment_stage": ["original", "translation", "review", "discussion", "approved"],"thread_side": ["source", "target"],"thread_status": ["open", "resolved"],"version_status": ["in_progress", "published", "archived"],"work_status": ["draft", "active", "archived"],"work_type": ["sermon", "article", "commentary"]
+            "date_precision": ["year", "month", "day"],"euaggelion_app": ["site", "luther", "planner", "commentary", "reader", "dictionary", "chronology", "atlas"],"luther_role": ["admin", "translator", "reviewer"],"notification_kind": ["mention", "reply", "thread_resolved"],"planner_day_outcome": ["rewarded", "read", "charged", "missed", "rest", "treasury_empty"],"planner_record_kind": ["custom_plan", "enrollment", "check", "session", "reflection"],"revision_origin": ["ai", "human"],"segment_kind": ["title", "description", "heading", "paragraph", "list_item", "quote", "footnote", "attribute"],"segment_stage": ["original", "translation", "review", "discussion", "approved"],"thread_side": ["source", "target"],"thread_status": ["open", "resolved"],"version_status": ["in_progress", "published", "archived"],"work_status": ["draft", "active", "archived"],"work_type": ["sermon", "article", "commentary"]
           }
         }
 } as const

@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 
 import type { LocalDate } from "@euaggelion/reading"
 
-import { plannerDb, type Check, type Enrollment, type ReadingSession } from "./db"
+import { plannerDb, type Check, type Enrollment, type ReadingSession, type Reflection } from "./db"
 import { DEFAULT_PREFERENCES, localToday, type Preferences } from "./store"
 
 /*
@@ -14,7 +14,13 @@ import { DEFAULT_PREFERENCES, localToday, type Preferences } from "./store"
  */
 
 export function useEnrollments(): Enrollment[] | undefined {
-  return useLiveQuery(async () => (await plannerDb().enrollments.toArray()).filter((item) => !item.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [])
+  return useLiveQuery(
+    async () =>
+      (await plannerDb().enrollments.toArray())
+        .filter((item) => !item.deletedAt)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [],
+  )
 }
 
 export function useEnrollment(id: string | null): Enrollment | null | undefined {
@@ -30,6 +36,17 @@ export function useChecks(enrollmentId?: string): Check[] | undefined {
     const db = plannerDb()
     const checks = enrollmentId ? await db.checks.where("enrollmentId").equals(enrollmentId).toArray() : await db.checks.toArray()
     return checks.filter((check) => !check.deletedAt)
+  }, [enrollmentId])
+}
+
+/** Comentários da leitura do dia (não excluídos). */
+export function useReflections(enrollmentId?: string): Reflection[] | undefined {
+  return useLiveQuery(async () => {
+    const db = plannerDb()
+    const items = enrollmentId
+      ? await db.reflections.where("[enrollmentId+dayIndex]").between([enrollmentId, 0], [enrollmentId, Infinity]).toArray()
+      : await db.reflections.toArray()
+    return items.filter((item) => !item.deletedAt)
   }, [enrollmentId])
 }
 
@@ -71,7 +88,11 @@ function subscribeNothing() {
 
 /** `false` no HTML do build e na hidratação; `true` depois, no navegador. */
 export function useIsClient(): boolean {
-  return useSyncExternalStore(subscribeNothing, () => true, () => false)
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  )
 }
 
 /** Um relógio que avança a cada segundo (para o cronômetro). */

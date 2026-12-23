@@ -9,6 +9,7 @@ import { Progress } from "@euaggelion/ui/components/progress"
 import { Skeleton } from "@euaggelion/ui/components/skeleton"
 import { computeStreak, genreShares, isReadingDate, weekSummary } from "@euaggelion/reading"
 
+import { BadgesCard } from "@/components/badges-card"
 import { StatChip } from "@/components/stat-chip"
 import { WeekBars } from "@/components/week-bars"
 import { activityDates, readRanges, scheduleSettings } from "@/lib/derived"
@@ -65,6 +66,8 @@ export function StatsView() {
           label="melhor sequência"
         />
       </div>
+
+      <BadgesCard />
 
       <div className="grid gap-6">
         <Card>

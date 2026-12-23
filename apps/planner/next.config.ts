@@ -14,7 +14,14 @@ const cacheComponents = process.env.NEXT_CACHE_COMPONENTS === "1"
 const nextConfig: NextConfig = {
   basePath: basePath || undefined,
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
-  transpilePackages: ["@euaggelion/ui", "@euaggelion/db", "@euaggelion/auth", "@euaggelion/bible", "@euaggelion/reading"],
+  transpilePackages: [
+    "@euaggelion/ui",
+    "@euaggelion/db",
+    "@euaggelion/auth",
+    "@euaggelion/bible",
+    "@euaggelion/reading",
+    "@euaggelion/tokens",
+  ],
   cacheComponents,
   partialPrefetching: cacheComponents,
   turbopack: {

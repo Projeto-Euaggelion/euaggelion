@@ -1,8 +1,8 @@
 /*
- * Entrada do Worker da Leitura Bíblica: o app gerado pelo OpenNext (`fetch`) + o cron dos lembretes
+ * Entrada do Worker da Leitura Bíblica: o app gerado pelo OpenNext (`fetch`) + o cron (lembretes e leptos)
  * (`scheduled`, a cada 15 min; ver "triggers" no wrangler.jsonc).
  *
- * O cron não tem lógica própria: chama a rota /api/cron/reminders do próprio app, dentro do mesmo
+ * O cron não tem lógica própria: chama a rota /api/cron/run do próprio app, dentro do mesmo
  * Worker (sem sair para a rede), com o segredo CRON_SECRET. Fora do typecheck do Next (tsconfig):
  * `.open-next/worker.js` só existe depois do `cf:build`.
  */
@@ -32,7 +32,7 @@ const worker = {
       return
     }
     const base = (env.PLANNER_URL ?? "https://leiturabiblica.euaggelion.com.br").replace(/\/+$/, "")
-    const request = new Request(`${base}/api/cron/reminders`, {
+    const request = new Request(`${base}/api/cron/run`, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.CRON_SECRET}` },
     })

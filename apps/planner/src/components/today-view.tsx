@@ -10,6 +10,7 @@ import { Skeleton } from "@euaggelion/ui/components/skeleton"
 import { computeStreak, isReadingDate, weekSummary } from "@euaggelion/reading"
 
 import { DayCard } from "@/components/day-card"
+import { ReflectionBlock } from "@/components/reflection"
 import { StatChip } from "@/components/stat-chip"
 import { WeekBars } from "@/components/week-bars"
 import { activityDates, scheduleSettings } from "@/lib/derived"
@@ -137,19 +138,26 @@ export function TodayView() {
 /** O dia já foi lido: parabéns, e a opção de adiantar o próximo. */
 function TodayDone({ view, dayIndex }: { view: EnrollmentView; dayIndex: number }) {
   const [ahead, setAhead] = useState(false)
+  const today = view.status.today
+  const readToday = [...view.completed].filter(([, date]) => date === today).map(([index]) => index)
   if (ahead) return <DayCard view={view} dayIndex={dayIndex} heading="Lendo adiantado" />
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-      <CheckCircle2Icon className="size-5 text-emerald-500" />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">Leitura de hoje concluída</div>
-        <Link href={`/plano?id=${view.enrollment.id}`} className="text-sm text-muted-foreground hover:underline">
-          {view.enrollment.title} · {percent(view.progress.fraction)}
-        </Link>
+    <div className="grid gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <CheckCircle2Icon className="size-5 text-emerald-500" />
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">Leitura de hoje concluída</div>
+          <Link href={`/plano?id=${view.enrollment.id}`} className="text-sm text-muted-foreground hover:underline">
+            {view.enrollment.title} · {percent(view.progress.fraction)}
+          </Link>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setAhead(true)}>
+          Adiantar o dia {dayIndex + 1}
+        </Button>
       </div>
-      <Button variant="outline" size="sm" onClick={() => setAhead(true)}>
-        Adiantar o dia {dayIndex + 1}
-      </Button>
+      {readToday.map((index) => (
+        <ReflectionBlock key={index} view={view} dayIndex={index} />
+      ))}
     </div>
   )
 }

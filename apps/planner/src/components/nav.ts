@@ -1,4 +1,12 @@
-import { BarChart3Icon, CalendarDaysIcon, HouseIcon, LibraryBigIcon, SettingsIcon, type LucideIcon } from "lucide-react"
+import {
+  BarChart3Icon,
+  CalendarDaysIcon,
+  CoinsIcon,
+  HouseIcon,
+  LibraryBigIcon,
+  SettingsIcon,
+  type LucideIcon,
+} from "lucide-react"
 
 export interface NavItem {
   title: string
@@ -14,6 +22,7 @@ export const PLANNER_NAV: NavItem[] = [
   { title: "Meus planos", href: "/meus-planos", icon: CalendarDaysIcon, also: ["/plano"] },
   { title: "Planos", href: "/planos", icon: LibraryBigIcon },
   { title: "Estatísticas", href: "/estatisticas", icon: BarChart3Icon },
+  { title: "Carteira", href: "/carteira", icon: CoinsIcon },
   { title: "Configurações", href: "/configuracoes", icon: SettingsIcon },
 ]
 

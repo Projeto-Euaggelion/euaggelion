@@ -20,6 +20,7 @@
     "@euaggelion/bible": "workspace:*",
     "@euaggelion/db": "workspace:*",
     "@euaggelion/reading": "workspace:*",
+    "@euaggelion/tokens": "workspace:*",
     "@euaggelion/ui": "workspace:*",
     "@supabase/supabase-js": "^2.119.0",
     "dexie": "^4.2.1",

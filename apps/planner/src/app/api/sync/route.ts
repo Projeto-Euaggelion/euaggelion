@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server"
 
-import { createSupabaseServerClient } from "@euaggelion/auth/server"
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@euaggelion/auth/server"
 import type { Json } from "@euaggelion/db/types"
 
 import { isSameOrigin, jsonError } from "@/lib/server/http"
+import { settleToday } from "@/lib/server/settlement"
 import { syncRequestSchema, type SyncResponse } from "@/lib/sync-protocol"
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -32,5 +33,10 @@ export async function POST(request: NextRequest) {
     if (error.code === "28000") return jsonError(401, "Entre na conta para sincronizar.")
     return jsonError(500, "Não foi possível sincronizar agora.")
   }
-  return NextResponse.json(data as unknown as SyncResponse, { headers: { "Cache-Control": "no-store" } })
+  const response = data as unknown as SyncResponse
+  // Leitura marcada ou comentário novo: apura o dia de hoje (lepto). Falha aqui não impede a sincronização.
+  if (parsed.data.changes.some((change) => change.kind === "check" || change.kind === "reflection")) {
+    response.day = await settleToday(createSupabaseAdminClient(), claims.claims.sub).catch(() => null)
+  }
+  return NextResponse.json(response, { headers: { "Cache-Control": "no-store" } })
 }

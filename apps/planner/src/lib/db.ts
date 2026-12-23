@@ -56,6 +56,17 @@ export interface Check extends Syncable {
   localDate: LocalDate
 }
 
+/**
+ * O comentário da leitura do dia ("o que Deus falou ao seu coração"). Só para a leitura de hoje,
+ * escrito no próprio dia; é o que faz o dia render um lepto e pontuar para os selos.
+ */
+export interface Reflection extends Syncable {
+  enrollmentId: string
+  dayIndex: number
+  localDate: LocalDate
+  text: string
+}
+
 /** Tempo de leitura (cronometrado ou lançado à mão). */
 export interface ReadingSession extends Syncable {
   enrollmentId?: string
@@ -90,6 +101,7 @@ export class PlannerDatabase extends Dexie {
   enrollments!: EntityTable<Enrollment, "id">
   checks!: EntityTable<Check, "id">
   sessions!: EntityTable<ReadingSession, "id">
+  reflections!: EntityTable<Reflection, "id">
   timer!: EntityTable<ActiveTimer, "id">
   settings!: EntityTable<Setting, "key">
 
@@ -102,6 +114,10 @@ export class PlannerDatabase extends Dexie {
       sessions: "id, enrollmentId, localDate, updatedAt",
       timer: "id",
       settings: "key",
+    })
+    // Fase 4: comentários da leitura do dia
+    this.version(2).stores({
+      reflections: "id, [enrollmentId+dayIndex], localDate, updatedAt",
     })
     // Mudança local = registro sem `syncedAt`. Gravações da sincronização trazem `syncedAt` e não avisam.
     for (const name of Object.values(SYNCED_TABLES)) {
@@ -121,6 +137,7 @@ export const SYNCED_TABLES = {
   enrollment: "enrollments",
   check: "checks",
   session: "sessions",
+  reflection: "reflections",
 } as const satisfies Record<string, keyof PlannerDatabase>
 
 export type SyncedTableName = (typeof SYNCED_TABLES)[keyof typeof SYNCED_TABLES]

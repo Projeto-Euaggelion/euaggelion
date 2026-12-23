@@ -5,7 +5,7 @@ import { z } from "zod"
  * lados. O servidor só repassa à RPC `planner_sync` (a RLS limita tudo à conta da sessão).
  */
 
-export const RECORD_KINDS = ["custom_plan", "enrollment", "check", "session"] as const
+export const RECORD_KINDS = ["custom_plan", "enrollment", "check", "session", "reflection"] as const
 export type RecordKind = (typeof RECORD_KINDS)[number]
 
 export const MAX_CHANGES_PER_SYNC = 200
@@ -34,9 +34,18 @@ export interface RemoteRecord {
   seq: number
 }
 
+/** Resultado do dia de hoje (leptos), quando a sincronização trouxe leitura ou comentário. */
+export interface SyncDayResult {
+  outcome: "rewarded" | "read" | "charged" | "missed" | "rest" | "treasury_empty"
+  changed: boolean
+  balance: number
+  date: string
+}
+
 export interface SyncResponse {
   acks: { kind: RecordKind; id: string; status: "ok" | "stale"; record?: RemoteRecord }[]
   records: RemoteRecord[]
   cursor: number
   more: boolean
+  day?: SyncDayResult | null
 }

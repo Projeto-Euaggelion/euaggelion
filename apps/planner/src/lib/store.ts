@@ -1,8 +1,25 @@
-import { GENERATOR_VERSION, todayIn, type LocalDate, type MissedPolicy, type PlanDay, type PlanOrder, type Weekday } from "@euaggelion/reading"
+import {
+  GENERATOR_VERSION,
+  todayIn,
+  type LocalDate,
+  type MissedPolicy,
+  type PlanDay,
+  type PlanOrder,
+  type Weekday,
+} from "@euaggelion/reading"
 
-import { plannerDb, type ActiveTimer, type Check, type CustomPlan, type Enrollment, type ReadingSession } from "./db"
+import {
+  plannerDb,
+  type ActiveTimer,
+  type Check,
+  type CustomPlan,
+  type Enrollment,
+  type ReadingSession,
+  type Reflection,
+} from "./db"
 import { completedDays } from "./derived"
 import { uuidv7 } from "./ids"
+import { MAX_REFLECTION_LENGTH, readingDaysOn } from "./rewards"
 
 /*
  * Operações sobre os dados locais. Cada escrita atualiza `updatedAt` e limpa `syncedAt` (o registro
@@ -122,7 +139,10 @@ export async function setReadingsChecked(
 // Cronômetro
 // ---------------------------------------------------------------------------------------------
 
-export function timerElapsedMs(timer: Pick<ActiveTimer, "startedAt" | "pausedMs" | "pausedAt">, now: number = Date.now()): number {
+export function timerElapsedMs(
+  timer: Pick<ActiveTimer, "startedAt" | "pausedMs" | "pausedAt">,
+  now: number = Date.now(),
+): number {
   return Math.max(0, (timer.pausedAt ?? now) - timer.startedAt - timer.pausedMs)
 }
 
@@ -182,7 +202,8 @@ export async function finishReading(input: FinishReadingInput): Promise<void> {
         source: input.source,
       })
     }
-    if (input.readingIndexes.length) await setReadingsChecked(input.enrollmentId, input.dayIndex, input.readingIndexes, true, localDate)
+    if (input.readingIndexes.length)
+      await setReadingsChecked(input.enrollmentId, input.dayIndex, input.readingIndexes, true, localDate)
     if (timer?.enrollmentId === input.enrollmentId) await db.timer.delete("current")
   })
 }
@@ -309,4 +330,44 @@ export async function requestPersistentStorage(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// --- Comentário da leitura do dia (fase 4) ------------------------------------------------------
+
+/** O dia é "a leitura de hoje" do plano (só ela abre o comentário; atrasadas não). */
+export async function isTodaysReading(enrollmentId: string, dayIndex: number, today: LocalDate = localToday()): Promise<boolean> {
+  const db = plannerDb()
+  const enrollment = await db.enrollments.get(enrollmentId)
+  if (!enrollment) return false
+  const checks = await db.checks.where("enrollmentId").equals(enrollmentId).toArray()
+  return readingDaysOn(enrollment, checks, today).includes(dayIndex)
+}
+
+/** O comentário de hoje para o dia do plano (um por dia; escrever de novo substitui). */
+export async function saveReflection(
+  enrollmentId: string,
+  dayIndex: number,
+  text: string,
+  today: LocalDate = localToday(),
+): Promise<string> {
+  const db = plannerDb()
+  const clean = text.trim().slice(0, MAX_REFLECTION_LENGTH)
+  return db.transaction("rw", db.reflections, async () => {
+    const existing = (await db.reflections.where("[enrollmentId+dayIndex]").equals([enrollmentId, dayIndex]).toArray()).find(
+      (reflection) => reflection.localDate === today && !reflection.deletedAt,
+    )
+    if (existing) {
+      await db.reflections.put(touched(existing, { text: clean }))
+      return existing.id
+    }
+    const reflection: Reflection = { id: uuidv7(), ...stamp(), enrollmentId, dayIndex, localDate: today, text: clean }
+    await db.reflections.add(reflection)
+    return reflection.id
+  })
+}
+
+export async function deleteReflection(id: string): Promise<void> {
+  const db = plannerDb()
+  const reflection = await db.reflections.get(id)
+  if (reflection) await db.reflections.put(touched(reflection, { deletedAt: new Date().toISOString() }))
 }

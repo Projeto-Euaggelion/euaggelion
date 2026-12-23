@@ -93,6 +93,9 @@ importers:
       '@euaggelion/reading':
         specifier: workspace:*
         version: link:../../packages/reading
+      '@euaggelion/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@euaggelion/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -344,6 +347,15 @@ importers:
       '@euaggelion/bible':
         specifier: workspace:*
         version: link:../bible
+    devDependencies:
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.36.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/tokens:
     devDependencies:
       typescript:
         specifier: ^5

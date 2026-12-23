@@ -37,6 +37,7 @@ packages/auth    Autenticação/autorização (somente servidor): clientes Supab
 packages/mdx     Convenções MDX: schema do frontmatter, parser/segmentador, componentes
 packages/bible   Núcleo bíblico: livros, versificação, nomes pt-BR/en, referências (sem dados)
 packages/reading Motor dos planos de leitura (app Leitura Bíblica): ordens, gerador, calendário
+packages/tokens  Tokens do Euaggelion (lepto…talento): denominações e formatação (sem dados)
 packages/db      Registro dos apps (ids, caminhos, acesso), tipos gerados do Supabase
 packages/importer Conversão do acervo legado (content/) para MDX e importação no Supabase
 supabase/        Migrations (Supabase CLI)
@@ -383,7 +384,7 @@ versículos.
   `navigator.storage.persist()` é pedido ao começar um plano (o Safari apaga após 7 dias sem uso).
 - **basePath** por `PLANNER_BASE_PATH` (vazio no subdomínio; `/leiturabiblica` depois da migração).
   Os links para os outros apps usam `EUAGGELION_URL` (absolutos enquanto estiver no subdomínio).
-- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fase 4.
+- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, bônus da fase 4.
 
 **Conta e sincronização (fase 2):** a conta é opcional e só serve para sincronizar.
 - **Entrar** (`/entrar`): link mágico **com criação de conta** (`POST /api/auth/link`,
@@ -395,7 +396,8 @@ versículos.
   compartilha cookies entre portas).
 - **Servidor** (rotas do Worker, sessão por cookie, RLS): `GET /api/me` (nome, e-mail, id) e
   `POST /api/sync` (zod em `src/lib/sync-protocol.ts`, até 200 mudanças, checagem de `Origin`) →
-  RPC `planner_sync`. Só o cron dos lembretes (fase 3) usa `SUPABASE_SECRET_KEY`.
+  RPC `planner_sync`. O cliente admin (`SUPABASE_SECRET_KEY`) só aparece no cron (fase 3) e na
+  apuração do dia (fase 4).
 - **Aparelho** (`src/lib/sync.ts`, `AccountProvider`): envia os registros sem `syncedAt` e recebe o
   que mudou depois do cursor (`server_seq`). Vence a edição mais recente (`updatedAt`); exclusões
   são lógicas e viajam. Sincroniza ao abrir, ~1,5 s depois de cada mudança local (hooks do Dexie
@@ -413,8 +415,9 @@ sobre a cópia sincronizada).
   do aparelho. O `sw.js` mostra o aviso (`push`), abre o app (`notificationclick`) e regrava a
   assinatura renovada (`pushsubscriptionchange`).
 - **Cron:** `worker.ts` é a entrada do Worker: o `fetch` do OpenNext mais o `scheduled`, disparado
-  a cada 15 min (`triggers.crons`). O `scheduled` chama `POST /api/cron/reminders` dentro do próprio
-  Worker, com `Authorization: Bearer CRON_SECRET`. A rota pede a `planner_due_reminders` as
+  a cada 15 min (`triggers.crons`). O `scheduled` chama `POST /api/cron/run` dentro do próprio
+  Worker, com `Authorization: Bearer CRON_SECRET`; a rota apura o dia de ontem (fase 4) e envia os
+  lembretes. Para os lembretes, pede a `planner_due_reminders` as
   assinaturas cujo horário chegou (janela de 2 h, uma vez por dia local), lê os planos ativos e as
   leituras marcadas da conta (`planner_records`, com o cliente admin) e envia. Uma resposta 404/410
   apaga a assinatura; com 5 falhas seguidas, o envio para.
@@ -424,6 +427,47 @@ sobre a cópia sincronizada).
   `VAPID_PRIVATE_KEY` e `CRON_SECRET` (segredos). Trocar as chaves VAPID invalida as assinaturas.
 - Plano gratuito da Cloudflare: 10 ms de CPU por invocação, inclusive no cron. Acompanhe
   "Exceeded CPU" na observabilidade; com muitas contas, use o plano pago ou divida os envios.
+
+**Gamificação e compartilhamento (fase 4):** leptos (com conta), selos e compartilhamento (com ou sem
+conta). Bônus e a política monetária do ecossistema ficam para depois.
+- **Tokens** (`@euaggelion/tokens`): lepto (a unidade) · quadrante = 2 leptos · asse = 4 quadrantes ·
+  denário = 16 asses · estáter = 4 denários · mina = 100 denários · talento = 6.000 denários
+  (768.000 leptos). `formatAmount` escreve "2 denários, 13 asses e 1 lepto". O saldo é sempre em leptos.
+- **Livro-razão** (schema `ledger`, fora da API, ver "Supabase"): o tesouro do Euaggelion emite leptos
+  sob demanda até o teto de **1.000 talentos (768.000.000 leptos)**. Cada lepto é uma linha com número
+  de série; cada transação e cada movimento ficam registrados e são imutáveis. Leptos devolvidos
+  voltam ao tesouro e são pagos de novo antes de emitir novos. Transferência entre contas existe no
+  banco (`ledger.transfer`), mas nenhum app a expõe ainda.
+- **Regra do dia** (`src/lib/rewards.ts`, a mesma no aparelho e no servidor):
+  - a leitura de hoje é o dia do plano marcado para hoje (`keep`) ou o próximo não lido (`shift`),
+    visto do começo do dia; ler o dia de ontem hoje é leitura atrasada: não conta;
+  - **pontuado** = todas as passagens da leitura de hoje marcadas hoje + o comentário de hoje ("O que
+    Deus falou ao seu coração?", ao menos 10 caracteres). Rende **+1 lepto** (no máximo um por dia do
+    calendário, com qualquer número de planos) e conta para os selos;
+  - lida sem comentário: dia concluído, sem lepto e sem selo. O comentário só abre para a leitura de
+    hoje, até a meia-noite;
+  - dia de leitura sem leitura: **−1 lepto** (o saldo não fica negativo; folga, pausa e plano
+    abandonado não contam). Quem tem saldo zero não é cobrado.
+- **Apuração** (`src/lib/server/settlement.ts`, cliente admin, RPC `planner_settle_day`): a
+  sincronização que traz leitura ou comentário apura **hoje** (pontuado/lida) e devolve
+  `day: { outcome, balance }` (o aparelho avisa "+1 lepto"); o cron apura **ontem** de quem tem saldo
+  (`planner_pending_days`) e cobra o dia sem leitura. O fuso é o do plano ativo editado por último.
+  Um dia apurado só muda de `read` para `rewarded` (comentário escrito depois, no mesmo dia).
+- **Comentários** (`reflection`, sincronizados como os outros registros, Dexie v2 `reflections`):
+  diálogo ao concluir a leitura de hoje (`ReflectionPrompt`; "Agora não" vale para o dia) e bloco no
+  cartão do dia (`ReflectionBlock`: escrever, editar, compartilhar). Só a pessoa vê.
+- **Carteira** (`/carteira`, `GET /api/wallet`: `my_wallet` + `token_supply` + `planner_days`,
+  sessão + RLS): saldo, extrato com os números de série, transparência do tesouro e as regras.
+- **Selos** (`src/lib/badges.ts`, em Estatísticas): primeiro dia; sequências de 7/30/100/365 dias
+  pontuados; 40 e 365 dias; plano concluído com todos os dias pontuados; NT, AT e Bíblia inteira lidos
+  em dias pontuados; 10 e 100 horas cronometradas em dias pontuados. Calculados no aparelho.
+- **Compartilhar** (`src/lib/share.ts`): cartão em PNG (canvas 1080×1350) do comentário ou do selo,
+  pelo compartilhamento nativo; sem ele, baixa a imagem e copia o texto. Sem ranking e sem mostrar o
+  saldo.
+- **Leia comigo** (`src/lib/plan-link.ts`, `/planos/compartilhado#…`): o plano inteiro (dias e
+  calendário) vai comprimido (`deflate-raw`, base64url) no fragmento da URL, que não chega ao
+  servidor (~3 KB para um plano anual). Quem abre vê a prévia e começa no mesmo calendário (os dias
+  passados ficam atrasados) ou hoje. Vale para planos do catálogo e personalizados.
 
 ## Supabase
 
@@ -473,6 +517,8 @@ sobre a cópia sincronizada).
 | `20261223120000_planner_app` | `euaggelion_app` ganha `planner` (Leitura Bíblica, público) |
 | `20261223130000_planner_sync` | `planner_records` (cópia dos registros do aparelho por conta, RLS só da própria conta, sem delete) e RPC `planner_sync` |
 | `20261223140000_planner_push` | `planner_push_subscriptions` (assinaturas Web Push por aparelho: fuso, horário, último envio), RPCs `planner_push_subscribe` e `planner_due_reminders` (só `service_role`) |
+| `20261224120000_ledger` | schema `ledger` (fora da API): tesouro, carteiras, leptos numerados, transações e movimentos imutáveis; `reward`/`charge`/`transfer` (só `service_role`); `my_wallet()` e `token_supply()` |
+| `20261224130000_planner_rewards` | `planner_record_kind` ganha `reflection`; `planner_days` (resultado de cada dia por conta); RPCs `planner_settle_day` e `planner_pending_days` (só `service_role`) |
 
 **Regras aplicadas no banco:**
 - transições de etapa válidas e o papel exigido para cada uma;
@@ -482,6 +528,9 @@ sobre a cópia sincronizada).
 - versões publicadas ou arquivadas ficam congeladas;
 - uma versão publicada e no máximo uma em andamento por tradução;
 - o Luther sempre tem ao menos um admin ativo;
+- livro-razão: leptos emitidos só até `ledger.max_supply()`; transações e movimentos imutáveis; um
+  lepto só muda de carteira por movimento; saldo nunca negativo; o schema `ledger` não tem grants
+  para `anon`/`authenticated`;
 - o histórico (revisões e `stage_events`) é gravado por trigger;
 - notificações de menção, resposta e thread resolvida (o envio por Mailgun lê `emailed_at is null`).
 
@@ -496,6 +545,13 @@ sobre a cópia sincronizada).
 - `planner_push_subscribe(endpoint, p256dh, auth, time_zone?, remind_at?, enabled?, user_agent?, replaces?)`:
   grava a assinatura deste aparelho; o endpoint passa para a conta da sessão (mesmo navegador);
 - `planner_due_reminders(now?, limit?)`: só `service_role` (cron); assinaturas devidas com a data local;
+- `planner_settle_day(user, local_date, time_zone, status commented|read|missed|rest, metadata?)`: só
+  `service_role`; grava o dia em `planner_days` e paga (`ledger.reward`) ou cobra (`ledger.charge`),
+  com referência única por conta e data (não paga duas vezes); devolve `{ outcome, changed, balance }`;
+- `planner_pending_days(now?, limit?)`: só `service_role` (cron); contas com saldo e o dia de ontem
+  (no fuso do plano) ainda sem resultado;
+- `my_wallet(limit?, before?)` (sessão): saldo e extrato da própria carteira, com os números de série;
+  `token_supply()` (público): teto, emitidos, tesouro, em circulação;
 - `apply_ai_translation(segment_id, text, model, tokens?)`: grava a revisão com origem `ai`;
 - `version_contributors(version_id)`: tradutores e revisores da versão (nome, papéis, contagens);
 - `publish_translation_version(version_id, mdx)`: o app reconstrói o MDX e o envia; congela os
@@ -529,10 +585,17 @@ comments              id, thread_id, author_id, body, mentions[], created_at, ed
 notifications         id, user_id, kind (mention|reply|thread_resolved), actor_id, thread_id,
                       comment_id, read_at, emailed_at
 glossary_terms        id, language, source_term, target_term, notes
-planner_records       user_id, kind (custom_plan|enrollment|check|session), id, data jsonb, updated_at,
+planner_records       user_id, kind (custom_plan|enrollment|check|session|reflection), id, data jsonb, updated_at,
                       deleted_at, server_seq, server_updated_at   PK(user_id, kind, id)
 planner_push_subscriptions id, user_id, endpoint (unique), p256dh, auth, time_zone, remind_at,
                       enabled, user_agent, last_sent_on, failures
+planner_days          user_id, local_date, time_zone, outcome (rewarded|read|charged|missed|rest|
+                      treasury_empty), transaction_id   PK(user_id, local_date)
+ledger.wallets        id, kind (treasury|user), user_id (unique)   um único tesouro
+ledger.tokens         id (identity = número de série), wallet_id, minted_in, minted_at   um lepto por linha
+ledger.transactions   id, kind (mint|reward|charge|transfer), from_wallet, to_wallet, amount, app,
+                      reason (app.acao), reference (unique), metadata, created_at   imutável
+ledger.movements      transaction_id, token_id   PK(transaction_id, token_id), imutável
 stage_events          id, segment_id, from_stage, to_stage, actor_id
 ```
 

@@ -38,6 +38,9 @@
       "@euaggelion/reading": [
         "../../packages/reading/src/index.ts"
       ],
+      "@euaggelion/tokens": [
+        "../../packages/tokens/src/index.ts"
+      ],
       "@euaggelion/bible": [
         "../../packages/bible/src/index.ts"
       ]

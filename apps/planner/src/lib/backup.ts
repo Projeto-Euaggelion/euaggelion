@@ -1,4 +1,4 @@
-import { plannerDb, type Check, type CustomPlan, type Enrollment, type ReadingSession, type Setting } from "./db"
+import { plannerDb, type Check, type CustomPlan, type Enrollment, type ReadingSession, type Reflection, type Setting } from "./db"
 
 /*
  * Backup em JSON: sem conta, é a forma de levar os dados para outro aparelho ou guardá-los antes de
@@ -16,16 +16,19 @@ export interface Backup {
   enrollments: Enrollment[]
   checks: Check[]
   sessions: ReadingSession[]
+  /** Comentários da leitura do dia (desde a fase 4; backups antigos não têm). */
+  reflections?: Reflection[]
   settings: Setting[]
 }
 
 export async function exportBackup(): Promise<Backup> {
   const db = plannerDb()
-  const [customPlans, enrollments, checks, sessions, settings] = await Promise.all([
+  const [customPlans, enrollments, checks, sessions, reflections, settings] = await Promise.all([
     db.customPlans.toArray(),
     db.enrollments.toArray(),
     db.checks.toArray(),
     db.sessions.toArray(),
+    db.reflections.toArray(),
     db.settings.toArray(),
   ])
   return {
@@ -36,6 +39,7 @@ export async function exportBackup(): Promise<Backup> {
     enrollments,
     checks,
     sessions,
+    reflections,
     settings,
   }
 }
@@ -57,12 +61,13 @@ export async function importBackup(data: unknown): Promise<ImportSummary> {
   const backup = data as Partial<Backup> | null
   if (!backup || backup.format !== BACKUP_FORMAT) throw new BackupError("Este arquivo não é um backup da Leitura Bíblica.")
   if (backup.version !== BACKUP_VERSION) throw new BackupError("Backup de uma versão do app que esta não reconhece.")
-  const tables = ["customPlans", "enrollments", "checks", "sessions"] as const
+  backup.reflections ??= []
+  const tables = ["customPlans", "enrollments", "checks", "sessions", "reflections"] as const
   for (const table of tables) if (!isRecordList(backup[table])) throw new BackupError("O backup está incompleto ou corrompido.")
 
   const db = plannerDb()
   const summary: ImportSummary = { added: 0, updated: 0, unchanged: 0 }
-  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.settings], async () => {
+  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.reflections, db.settings], async () => {
     for (const name of tables) {
       const table = db[name] as unknown as import("dexie").Table<{ id: string; updatedAt: string }, string>
       for (const record of backup[name] as { id: string; updatedAt: string }[]) {
@@ -94,8 +99,8 @@ export async function importBackup(data: unknown): Promise<ImportSummary> {
 export async function deleteAllSyncedData(): Promise<void> {
   const db = plannerDb()
   const now = new Date().toISOString()
-  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.timer], async () => {
-    for (const table of [db.customPlans, db.enrollments, db.checks, db.sessions] as const) {
+  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.reflections, db.timer], async () => {
+    for (const table of [db.customPlans, db.enrollments, db.checks, db.sessions, db.reflections] as const) {
       await (
         table as unknown as import("dexie").Table<
           { id: string; updatedAt: string; deletedAt?: string; syncedAt?: string },
@@ -116,14 +121,19 @@ export async function deleteAllSyncedData(): Promise<void> {
 /** Apaga tudo deste aparelho. */
 export async function deleteAllData(): Promise<void> {
   const db = plannerDb()
-  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.timer, db.settings], async () => {
-    await Promise.all([
-      db.customPlans.clear(),
-      db.enrollments.clear(),
-      db.checks.clear(),
-      db.sessions.clear(),
-      db.timer.clear(),
-      db.settings.clear(),
-    ])
-  })
+  await db.transaction(
+    "rw",
+    [db.customPlans, db.enrollments, db.checks, db.sessions, db.reflections, db.timer, db.settings],
+    async () => {
+      await Promise.all([
+        db.reflections.clear(),
+        db.customPlans.clear(),
+        db.enrollments.clear(),
+        db.checks.clear(),
+        db.sessions.clear(),
+        db.timer.clear(),
+        db.settings.clear(),
+      ])
+    },
+  )
 }

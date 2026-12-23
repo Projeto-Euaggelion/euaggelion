@@ -6,6 +6,7 @@ import {
   type RecordKind,
   type RemoteRecord,
   type SyncChange,
+  type SyncDayResult,
   type SyncRequest,
   type SyncResponse,
 } from "./sync-protocol"
@@ -157,7 +158,11 @@ async function applyRemote(remote: RemoteRecord, syncedAt: string): Promise<void
 }
 
 /** Uma sincronização completa (várias rodadas, até não haver nada a enviar nem a receber). */
-export async function syncAll(transport: SyncTransport, maxRounds = 50): Promise<SyncResult> {
+export async function syncAll(
+  transport: SyncTransport,
+  maxRounds = 50,
+  onDay?: (day: SyncDayResult) => void,
+): Promise<SyncResult> {
   const state = await getSyncState()
   if (!state) return "signed-out"
   let cursor = state.cursor
@@ -175,6 +180,7 @@ export async function syncAll(transport: SyncTransport, maxRounds = 50): Promise
     if (response.status !== 200 || !response.body) return "error"
 
     const body = response.body
+    if (body.day) onDay?.(body.day)
     const now = new Date().toISOString()
     const db = plannerDb()
     await db.transaction("rw", [...Object.values(SYNCED_TABLES).map((name) => db.table(name)), db.settings], async () => {

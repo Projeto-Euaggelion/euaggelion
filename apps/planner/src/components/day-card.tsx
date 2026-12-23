@@ -12,6 +12,7 @@ import { readingLinks, scheduledDates } from "@euaggelion/reading"
 
 import { FinishDialog } from "@/components/finish-dialog"
 import { ReadingList } from "@/components/reading-list"
+import { ReflectionBlock } from "@/components/reflection"
 import { useFinishTimer } from "@/components/use-finish-timer"
 import { dayEstimateSeconds, isReadingChecked, scheduleSettings } from "@/lib/derived"
 import { formatDate, formatDuration, percent } from "@/lib/format"
@@ -78,6 +79,7 @@ export function DayCard({ view, dayIndex, heading }: { view: EnrollmentView; day
           {date && ` · ${formatDate(date, status.today)}`}
         </div>
         <ReadingList enrollmentId={enrollment.id} dayIndex={dayIndex} day={day} checked={checked} />
+        {done && <ReflectionBlock view={view} dayIndex={dayIndex} />}
         <div className="grid gap-1.5">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>{percent(progress.fraction)} do plano</span>
@@ -122,7 +124,14 @@ export function DayCard({ view, dayIndex, heading }: { view: EnrollmentView; day
           elapsedSeconds={Math.round(timerElapsedMs(timer) / 1000)}
         />
       )}
-      <FinishDialog open={registering} onOpenChange={setRegistering} enrollmentId={enrollment.id} dayIndex={dayIndex} day={day} pending={pending} />
+      <FinishDialog
+        open={registering}
+        onOpenChange={setRegistering}
+        enrollmentId={enrollment.id}
+        dayIndex={dayIndex}
+        day={day}
+        pending={pending}
+      />
     </Card>
   )
 }

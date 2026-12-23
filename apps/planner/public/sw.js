@@ -10,10 +10,10 @@
  *
  * O escopo vem do registro (o basePath): este arquivo não precisa saber em que caminho está.
  */
-const VERSION = "v3"
+const VERSION = "v4"
 const CACHE = `planner-${VERSION}`
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "")
-const PAGES = ["/", "/entrar", "/planos", "/planos/novo", "/meus-planos", "/plano", "/estatisticas", "/configuracoes"]
+const PAGES = ["/", "/entrar", "/planos", "/planos/novo", "/meus-planos", "/plano", "/estatisticas", "/carteira", "/planos/compartilhado", "/configuracoes"]
 const CATALOG = [
   "capa-a-capa",
   "cronologico",

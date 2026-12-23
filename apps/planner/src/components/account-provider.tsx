@@ -2,7 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
+import { toast } from "sonner"
+
 import { onLocalChange } from "@/lib/db"
+import type { SyncDayResult } from "@/lib/sync-protocol"
 import { BASE_PATH } from "@/lib/links"
 import { forgetPushSubscription } from "@/lib/push"
 import {
@@ -31,6 +34,14 @@ interface AccountContextValue {
   status: SyncStatus
   lastSyncAt?: string
   syncNow: () => void
+}
+
+/** Aviso do dia apurado na sincronização (só quando acabou de mudar). */
+function announceDay(day: SyncDayResult) {
+  if (!day.changed) return
+  if (day.outcome === "rewarded") toast.success("+1 lepto pela leitura de hoje", { description: "Veja na Carteira." })
+  else if (day.outcome === "read")
+    toast("Leitura registrada", { description: "Escreva o comentário de hoje para receber o lepto." })
 }
 
 const AccountContext = createContext<AccountContextValue>({ account: undefined, status: "idle", syncNow: () => {} })
@@ -74,7 +85,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     try {
       do {
         again.current = false
-        const result = await syncAll(httpTransport(BASE_PATH))
+        const result = await syncAll(httpTransport(BASE_PATH), undefined, announceDay)
         if (result === "signed-out") {
           await signedOut()
           return

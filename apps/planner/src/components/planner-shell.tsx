@@ -19,6 +19,7 @@ import { AppShell } from "@euaggelion/ui/shell/app-shell"
 import type { EuaggelionAppId } from "@euaggelion/ui/shell/apps"
 
 import { AccountProvider, useAccount } from "@/components/account-provider"
+import { ReflectionPrompt } from "@/components/reflection"
 import { TimerBar } from "@/components/timer-bar"
 import { BASE_PATH } from "@/lib/links"
 import { isNavActive, PLANNER_NAV } from "./nav"
@@ -36,6 +37,7 @@ export function PlannerShell(props: {
   return (
     <AccountProvider>
       <ShellWithAccount {...props} />
+      <ReflectionPrompt />
     </AccountProvider>
   )
 }
