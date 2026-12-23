@@ -369,6 +369,10 @@ versículos.
   `src/lib/catalog.ts`), `/planos/[slug]` (duração e calendário, prévia), `/planos/novo` (gerar por
   livros ou digitar os dias), `/meus-planos`, `/plano`, `/estatisticas` (gêneros), `/configuracoes`
   (versão dos links, início da semana, backup JSON, apagar tudo).
+- **Calendário do plano** (`src/components/plan-calendar.tsx`): `Calendar` do shadcn (react-day-picker,
+  `ptBR`), mês a mês, com um ponto por dia (lido, em parte, atrasado, a ler); clicar num dia abre a
+  leitura num `Drawer` (vaul) com o `DayCard` (marcar, cronômetro, "Já li"). No `shift`, os dias não
+  lidos aparecem nas datas previstas.
 - **Cronômetro:** "Iniciar leitura" abre o texto e liga o cronômetro (guardado no banco: sobrevive a
   fechar a aba; pausa/descarte). "Concluí" grava o tempo sozinho e marca as passagens pendentes
   (`finishTimer`); só acima de 2 h abre o diálogo para conferir. "Já li" registra sem cronômetro

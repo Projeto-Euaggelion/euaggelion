@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { CheckIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, RotateCcwIcon, Settings2Icon, Trash2Icon } from "lucide-react"
+import { MoreHorizontalIcon, PauseIcon, PlayIcon, RotateCcwIcon, Settings2Icon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@euaggelion/ui/components/badge"
@@ -26,13 +26,10 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@euaggelion/ui/components/empty"
 import { Progress } from "@euaggelion/ui/components/progress"
 import { Skeleton } from "@euaggelion/ui/components/skeleton"
-import { cn } from "@euaggelion/ui/lib/utils"
-import { addDays, formatReading, readingDatesFrom, scheduledDates, type LocalDate } from "@euaggelion/reading"
 
 import { DayCard } from "@/components/day-card"
-import { ReadingList } from "@/components/reading-list"
+import { PlanCalendar } from "@/components/plan-calendar"
 import { ScheduleFields, type ScheduleValues } from "@/components/schedule-fields"
-import { isReadingChecked, scheduleSettings } from "@/lib/derived"
 import { formatDate, formatDuration, percent } from "@/lib/format"
 import { useChecks, useEnrollment, useToday } from "@/lib/hooks"
 import {
@@ -51,7 +48,10 @@ export function PlanDetail() {
   const enrollment = useEnrollment(id)
   const checks = useChecks(id ?? undefined)
   const today = useToday()
-  const view = useMemo(() => (enrollment && checks ? enrollmentView(enrollment, checks, today) : undefined), [enrollment, checks, today])
+  const view = useMemo(
+    () => (enrollment && checks ? enrollmentView(enrollment, checks, today) : undefined),
+    [enrollment, checks, today],
+  )
 
   if (enrollment === undefined || (enrollment && !view)) return <Skeleton className="h-64" />
   if (!enrollment || !view) {
@@ -60,7 +60,10 @@ export function PlanDetail() {
         <EmptyHeader>
           <EmptyTitle>Plano não encontrado</EmptyTitle>
           <EmptyDescription>
-            Ele pode ter sido removido ou estar em outro aparelho. <Link href="/meus-planos" className="text-primary hover:underline">Ver meus planos</Link>
+            Ele pode ter sido removido ou estar em outro aparelho.{" "}
+            <Link href="/meus-planos" className="text-primary hover:underline">
+              Ver meus planos
+            </Link>
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -200,7 +203,15 @@ function PlanActions({ view }: { view: EnrollmentView }) {
   )
 }
 
-function EditScheduleDialog({ view, open, onOpenChange }: { view: EnrollmentView; open: boolean; onOpenChange: (open: boolean) => void }) {
+function EditScheduleDialog({
+  view,
+  open,
+  onOpenChange,
+}: {
+  view: EnrollmentView
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const { enrollment } = view
   const [values, setValues] = useState<ScheduleValues>(() => fromEnrollment(view))
   const genreWeek = enrollment.order?.kind === "genre-week"
@@ -252,87 +263,4 @@ function fromEnrollment({ enrollment }: EnrollmentView): ScheduleValues {
     missedPolicy: enrollment.missedPolicy,
     reminderTime: enrollment.reminderTime ?? "",
   }
-}
-
-/** A data de cada dia: fixa (`keep`), a de conclusão ou a prevista (`shift`). */
-function dayDates(view: EnrollmentView): (LocalDate | undefined)[] {
-  const { enrollment, completed, status } = view
-  const settings = scheduleSettings(enrollment)
-  if (enrollment.missedPolicy === "keep") return scheduledDates(settings)
-  const pending = enrollment.days.map((_, index) => index).filter((index) => !completed.has(index))
-  const readToday = [...completed.values()].includes(status.today)
-  const from = readToday ? addDays(status.today, 1) : status.today
-  const projected = readingDatesFrom(settings, from < enrollment.startDate ? enrollment.startDate : from, pending.length)
-  const dates: (LocalDate | undefined)[] = enrollment.days.map((_, index) => completed.get(index))
-  pending.forEach((day, position) => (dates[day] = projected[position]))
-  return dates
-}
-
-function PlanCalendar({ view }: { view: EnrollmentView }) {
-  const { enrollment, checked, completed, status } = view
-  const dates = useMemo(() => dayDates(view), [view])
-  const [openDay, setOpenDay] = useState<number | null>(null)
-  const [showAll, setShowAll] = useState(false)
-  // Por padrão, a partir de alguns dias antes do dia atual
-  const anchor = Math.max(0, (status.overdue[0] ?? status.current ?? enrollment.days.length) - 3)
-  const first = showAll ? 0 : anchor
-  const last = showAll ? enrollment.days.length : Math.min(enrollment.days.length, anchor + 30)
-
-  return (
-    <section className="grid gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">Calendário</h3>
-        <Button variant="ghost" size="sm" onClick={() => setShowAll((value) => !value)}>
-          {showAll ? "Mostrar só os próximos" : `Mostrar os ${enrollment.days.length} dias`}
-        </Button>
-      </div>
-      <ol className="divide-y rounded-xl border">
-        {enrollment.days.slice(first, last).map((day, offset) => {
-          const index = first + offset
-          const done = completed.has(index)
-          const partial = !done && day.readings.some((_, reading) => isReadingChecked(checked, index, reading))
-          const overdue = status.overdue.includes(index)
-          const isCurrent = status.current === index
-          const date = dates[index]
-          const open = openDay === index
-          return (
-            <li key={index} className={cn(isCurrent && "bg-primary/5")}>
-              <button
-                type="button"
-                onClick={() => setOpenDay(open ? null : index)}
-                aria-expanded={open}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40"
-              >
-                <span
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums",
-                    done && "border-emerald-500/40 bg-emerald-500/15 text-emerald-500",
-                    overdue && "border-destructive/40 text-destructive",
-                    isCurrent && !done && "border-primary text-primary",
-                  )}
-                >
-                  {done ? <CheckIcon className="size-3.5" /> : index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={cn("block truncate", done && "text-muted-foreground")}>
-                    {day.readings.map((reading) => formatReading(reading, undefined, { abbreviated: true })).join(" · ")}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {date ? formatDate(date, status.today) : "—"}
-                    {overdue && " · atrasado"}
-                    {partial && " · em parte"}
-                  </span>
-                </span>
-              </button>
-              {open && (
-                <div className="px-4 pb-4">
-                  <ReadingList enrollmentId={enrollment.id} dayIndex={index} day={day} checked={checked} />
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
-    </section>
-  )
 }

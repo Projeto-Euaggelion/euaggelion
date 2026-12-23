@@ -35,7 +35,16 @@ export function DayCard({ view, dayIndex, heading }: { view: EnrollmentView; day
   const otherTimer = Boolean(timer) && !timing
   const date = enrollment.missedPolicy === "keep" ? scheduledDates(scheduleSettings(enrollment))[dayIndex] : undefined
   const overdue = status.overdue.includes(dayIndex)
-  const defaultHeading = overdue ? "Atrasado" : status.dueToday && status.todayDays.includes(dayIndex) ? "Leitura de hoje" : "Próxima leitura"
+  const defaultHeading =
+    pending.length === 0
+      ? "Lido"
+      : overdue
+        ? "Atrasado"
+        : status.dueToday && status.todayDays.includes(dayIndex)
+          ? "Leitura de hoje"
+          : status.current === dayIndex
+            ? "Próxima leitura"
+            : "Programado"
 
   function start() {
     // Abre o texto já no clique (o navegador bloqueia janelas abertas depois de um await)
