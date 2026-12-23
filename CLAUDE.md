@@ -329,7 +329,25 @@ versículos.
   e salmos no período provável, cartas dentro de Atos. As posições disputadas têm `note` com a
   alternativa. É rascunho editorial, **pendente de revisão**. O teste garante que cada versículo
   aparece exatamente uma vez.
-- Testes: `pnpm --filter @euaggelion/reading test`.
+- **Motor** (`@euaggelion/reading`, TS puro; roda no navegador e, na fase 3, no servidor dos lembretes):
+  - ordens (`PlanOrder`): `canonical`, `chronological`, `mixed` (`ot-nt`, `ot-nt-wisdom`,
+    `four-tracks`), `genres`, `genre-week` (cada dia da semana um gênero; exige `startDate`) e
+    `books` (plano personalizado gerado). M'Cheyne espera a transcrição do calendário de 1842;
+  - `generatePlan(ordem, { days })`: cada trilha distribuída pelos dias por partição ótima
+    (`balancedPartition`, programação dinâmica), equilibrando versículos e sem cortar capítulos;
+    trilhas com menos capítulos que dias partem os capítulos mais longos. Saída: `PlanDay[]` com
+    leituras em OSIS, cada uma num livro (`Gen.1-Gen.3`, `Ps.119.1-Ps.119.88`). O plano é gerado
+    ao começar e guardado junto com a inscrição (`GENERATOR_VERSION` registra como foi feito);
+  - durações (`DURATION_PRESETS`: 30, 90, 100, 365, 730 dias de calendário) viram dias de leitura
+    com `readingDaysInSpan` (só os dias da semana escolhidos);
+  - calendário (`planStatus`): `keep` (datas fixas, dias atrasados) ou `shift` (o próximo não lido
+    é o de hoje), dias da semana, pausas; `dueToday` é o que os lembretes consultam;
+  - datas sempre como `LocalDate` (`AAAA-MM-DD`) no fuso da pessoa (`todayIn`), nunca `Date` com hora;
+  - `computeStreak` (folga não quebra, hoje ainda não lido não quebra), `weekSummary`,
+    `genreShares`, `parseManualDay` (plano manual em pt-BR), `formatReading`, `readingLinks`
+    (um link por capítulo para biblia.euaggelion.com.br, Bíblia Livre ou Almeida 1911).
+- Testes: `pnpm --filter @euaggelion/reading test` (cobertura de cada versículo uma vez em todas as
+  ordens e durações, ordem cronológica preservada, calendário, sequência, estatísticas).
 
 ## Supabase
 
