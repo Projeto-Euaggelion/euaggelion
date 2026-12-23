@@ -7,7 +7,7 @@ import { connection } from "next/server"
 
 import type { Database } from "@euaggelion/db/types"
 
-import { authEnv } from "./env"
+import { authEnv, sessionCookieOptions } from "./env"
 
 /**
  * Cliente Supabase com a sessão do usuário (cookies). Use em Server Components,
@@ -18,6 +18,7 @@ export async function createSupabaseServerClient() {
   await connection()
   const cookieStore = await cookies()
   return createServerClient<Database>(authEnv.supabaseUrl(), authEnv.publishableKey(), {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {

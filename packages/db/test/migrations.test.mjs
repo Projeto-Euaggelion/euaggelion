@@ -214,5 +214,39 @@ await expectOk('desativar um tradutor não é afetado', 'service', `update publi
 await expectOk('outros apps não são afetados', 'service', `delete from public.app_memberships where user_id='${U.rev}' and app='atlas'`)
 await expectOk('restaura os papéis', 'service', `update public.app_memberships set role='admin' where user_id='${U.admin}' and app='luther'; update public.app_memberships set role='reviewer' where user_id='${U.rev}' and app='luther'; update public.app_memberships set active=true where user_id='${U.tr}' and app='luther';`)
 
+// --- Leitura Bíblica: sincronização -------------------------------------------
+console.log('\nLeitura Bíblica (sincronização)')
+const pl_P1 = '01940000-0000-7000-8000-000000000001', pl_P2 = '01940000-0000-7000-8000-000000000002'
+const pl_ch = (id, updated, data = { title: 'Plano' }, extra = {}) => ({ kind: 'enrollment', id, data, updated_at: updated, deleted_at: null, ...extra })
+const pl_sync = (who, changes, since = 0) => as(who, `select public.planner_sync($1::jsonb, $2) as r`, [JSON.stringify(changes), since]).then((x) => x.rows[0].r)
+await expectErr('anon não sincroniza', 'anon', `select public.planner_sync('[]'::jsonb)`, 'permission denied')
+await expectErr('anon não lê os registros', 'anon', `select * from public.planner_records`, 'permission denied')
+let pl_r1 = await pl_sync('reader', [pl_ch(pl_P1, '2027-01-01T10:00:00.000Z'), { ...pl_ch(pl_P2, '2027-01-01T10:00:00.000Z'), kind: 'check', data: { dayIndex: 0 } }])
+pl_r1.acks.length === 2 && pl_r1.acks.every((a) => a.status === 'ok') && pl_r1.records.length === 2 && pl_r1.cursor > 0
+  ? ok('envia dois registros e recebe os dois de volta, com o cursor') : bad('primeiro envio', JSON.stringify(pl_r1))
+const pl_r2 = await pl_sync('reader', [], pl_r1.cursor)
+pl_r2.records.length === 0 && pl_r2.cursor === pl_r1.cursor ? ok('nada novo depois do cursor') : bad('cursor', JSON.stringify(pl_r2))
+const pl_r3 = await pl_sync('reader', [pl_ch(pl_P1, '2027-01-01T09:00:00.000Z', { title: 'Velho' })], pl_r1.cursor)
+pl_r3.acks[0].status === 'stale' && pl_r3.acks[0].record.data.title === 'Plano' && pl_r3.records.length === 0
+  ? ok('versão mais antiga é recusada e o servidor devolve a dele') : bad('LWW antigo', JSON.stringify(pl_r3))
+const pl_r4 = await pl_sync('reader', [pl_ch(pl_P1, '2027-01-02T10:00:00.000Z', { title: 'Novo' }, { deleted_at: '2027-01-02T10:00:00.000Z' })], pl_r1.cursor)
+pl_r4.acks[0].status === 'ok' && pl_r4.records.length === 1 && pl_r4.records[0].data.title === 'Novo' && pl_r4.records[0].deleted_at
+  ? ok('versão mais recente vence; a exclusão lógica vai junto') : bad('LWW novo', JSON.stringify(pl_r4))
+const pl_r5 = await pl_sync('reader', [pl_ch(pl_P1, '2027-01-02T10:00:00.000Z', { title: 'Novo' })], pl_r4.cursor)
+pl_r5.acks[0].status === 'ok' && pl_r5.records.length === 0 ? ok('reenviar a mesma versão não muda nada') : bad('reenvio', JSON.stringify(pl_r5))
+const pl_other = await pl_sync('tr', [], 0)
+pl_other.records.length === 0 ? ok('outra conta não recebe os registros') : bad('isolamento', JSON.stringify(pl_other))
+const pl_otherPush = await pl_sync('tr', [pl_ch(pl_P1, '2030-01-01T00:00:00.000Z', { title: 'Invasor' })], 0)
+const pl_mine = (await as('reader', `select data->>'title' as t from public.planner_records where id='${pl_P1}'`)).rows
+pl_otherPush.acks[0].status === 'ok' && pl_mine.length === 1 && pl_mine[0].t === 'Novo'
+  ? ok('o mesmo id em outra conta é outro registro (não sobrescreve)') : bad('mesmo id', JSON.stringify(pl_mine))
+await expectErr('não grava registro em nome de outra conta', 'tr', `insert into public.planner_records (user_id, kind, id, data, updated_at) values ('${U.reader}', 'check', gen_random_uuid(), '{}', now())`, 'row-level security')
+await expectErr('não apaga registros (exclusão é lógica)', 'reader', `delete from public.planner_records`, 'permission denied')
+await expectErr('não troca o dono', 'reader', `update public.planner_records set user_id='${U.tr}' where id='${pl_P1}'`, 'O dono do registro')
+await expectErr('tipo desconhecido é recusado', 'reader', `select public.planner_sync('[{"kind":"x","id":"${pl_P1}","data":{},"updated_at":"2027-01-01T00:00:00Z"}]'::jsonb)`, 'invalid input value')
+await expectErr('dados que não são objeto são recusados', 'reader', `select public.planner_sync('[{"kind":"check","id":"${pl_P1}","data":[1],"updated_at":"2027-01-01T00:00:00Z"}]'::jsonb)`, 'Registro inválido')
+const pl_page = await as('reader', `select public.planner_sync('[]'::jsonb, 0, 1) as r`)
+pl_page.rows[0].r.records.length === 1 && pl_page.rows[0].r.more === true ? ok('paginação: limite e "more"') : bad('paginação', JSON.stringify(pl_page.rows[0].r))
+
 console.log(`\n${pass} ok, ${fail} falha(s)`)
 process.exit(fail ? 1 : 0)

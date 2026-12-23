@@ -18,14 +18,29 @@ import { cn } from "@euaggelion/ui/lib/utils"
 import { AppShell } from "@euaggelion/ui/shell/app-shell"
 import type { EuaggelionAppId } from "@euaggelion/ui/shell/apps"
 
+import { AccountProvider, useAccount } from "@/components/account-provider"
 import { TimerBar } from "@/components/timer-bar"
+import { BASE_PATH } from "@/lib/links"
 import { isNavActive, PLANNER_NAV } from "./nav"
 
 /**
  * Shell da Leitura Bíblica: o shell comum do Euaggelion, sem conta (fase 1: os dados ficam no
  * aparelho), com a navegação na sidebar (desktop) e numa barra inferior (celular).
  */
-export function PlannerShell({
+export function PlannerShell(props: {
+  apps: EuaggelionAppId[]
+  links: Partial<Record<EuaggelionAppId, string>>
+  homeHref: string
+  children: React.ReactNode
+}) {
+  return (
+    <AccountProvider>
+      <ShellWithAccount {...props} />
+    </AccountProvider>
+  )
+}
+
+function ShellWithAccount({
   apps,
   links,
   homeHref,
@@ -36,8 +51,17 @@ export function PlannerShell({
   homeHref: string
   children: React.ReactNode
 }) {
+  const { account } = useAccount()
   return (
-    <AppShell currentApp="planner" sidebar={<PlannerSidebar />} user={null} apps={apps} links={links} homeHref={homeHref}>
+    <AppShell
+      currentApp="planner"
+      sidebar={<PlannerSidebar />}
+      user={account ? { name: account.name, email: account.email } : null}
+      signInHref={`${BASE_PATH}/entrar`}
+      apps={apps}
+      links={links}
+      homeHref={homeHref}
+    >
       <div className="flex min-h-svh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
         <TimerBar />
@@ -79,9 +103,42 @@ function PlannerSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4 text-xs text-muted-foreground">
-        Seus planos ficam salvos neste aparelho. Faça backup em Configurações.
+        <SyncNote />
       </SidebarFooter>
     </>
+  )
+}
+
+function SyncNote() {
+  const { account, status } = useAccount()
+  if (account === undefined) return null
+  if (!account) {
+    return (
+      <p>
+        Seus planos ficam neste aparelho.{" "}
+        <Link href="/entrar" className="text-primary hover:underline">
+          Entre
+        </Link>{" "}
+        para sincronizar com outros aparelhos.
+      </p>
+    )
+  }
+  const label = {
+    idle: "Sincronizado",
+    syncing: "Sincronizando…",
+    error: "Falha ao sincronizar",
+    offline: "Offline: sincroniza ao voltar",
+  }[status]
+  return (
+    <p className="flex items-center gap-2">
+      <span
+        className={cn(
+          "size-1.5 rounded-full",
+          status === "idle" ? "bg-emerald-500" : status === "syncing" ? "animate-pulse bg-primary" : "bg-amber-500",
+        )}
+      />
+      {label}
+    </p>
   )
 }
 

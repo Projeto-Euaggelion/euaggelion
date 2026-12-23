@@ -103,7 +103,38 @@ export class PlannerDatabase extends Dexie {
       timer: "id",
       settings: "key",
     })
+    // Mudança local = registro sem `syncedAt`. Gravações da sincronização trazem `syncedAt` e não avisam.
+    for (const name of Object.values(SYNCED_TABLES)) {
+      this.table(name).hook("creating", (_key, record: { syncedAt?: string }) => {
+        if (!record.syncedAt) notifyLocalChange()
+      })
+      this.table(name).hook("updating", (mods: { syncedAt?: unknown }) => {
+        if (typeof mods.syncedAt !== "string") notifyLocalChange()
+      })
+    }
   }
+}
+
+/** Tabelas sincronizadas com a conta, pelo tipo de registro do servidor. O cronômetro e as preferências ficam no aparelho. */
+export const SYNCED_TABLES = {
+  custom_plan: "customPlans",
+  enrollment: "enrollments",
+  check: "checks",
+  session: "sessions",
+} as const satisfies Record<string, keyof PlannerDatabase>
+
+export type SyncedTableName = (typeof SYNCED_TABLES)[keyof typeof SYNCED_TABLES]
+
+const localChangeListeners = new Set<() => void>()
+
+/** Avisa quando um registro sincronizável muda no aparelho (para agendar a sincronização). */
+export function onLocalChange(listener: () => void): () => void {
+  localChangeListeners.add(listener)
+  return () => localChangeListeners.delete(listener)
+}
+
+function notifyLocalChange() {
+  for (const listener of localChangeListeners) listener()
 }
 
 let instance: PlannerDatabase | undefined

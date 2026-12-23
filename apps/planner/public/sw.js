@@ -9,10 +9,10 @@
  *
  * O escopo vem do registro (o basePath): este arquivo não precisa saber em que caminho está.
  */
-const VERSION = "v1"
+const VERSION = "v2"
 const CACHE = `planner-${VERSION}`
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "")
-const PAGES = ["/", "/planos", "/planos/novo", "/meus-planos", "/plano", "/estatisticas", "/configuracoes"]
+const PAGES = ["/", "/entrar", "/planos", "/planos/novo", "/meus-planos", "/plano", "/estatisticas", "/configuracoes"]
 const CATALOG = ["capa-a-capa", "cronologico", "misto", "misto-salmos-proverbios", "quatro-trilhas", "genero-do-dia", "por-genero", "mcheyne"]
 const EXTRA = ["/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-icon.png"]
 
@@ -76,6 +76,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE || "/")) return
+  // Conta e sincronização: sempre a rede, nunca o cache
+  if (url.pathname.startsWith(`${BASE}/api/`) || url.pathname.startsWith(`${BASE}/auth/`)) return
 
   if (request.mode === "navigate") {
     event.respondWith(

@@ -18,3 +18,14 @@ export const authEnv = {
   /** Origem pública do Euaggelion (ex.: https://euaggelion.org). Usada para sair do basePath das zonas. */
   publicOrigin: () => process.env.EUAGGELION_URL ?? "http://localhost:3000",
 }
+
+/**
+ * Domínio dos cookies da sessão (ex.: `.euaggelion.com.br`). Necessário quando um app roda num
+ * subdomínio (a Leitura Bíblica em leiturabiblica.euaggelion.com.br): com ele, o login vale no
+ * domínio principal e nos subdomínios. Vazio = cookie só do host atual. Use o mesmo valor em todas
+ * as zonas, senão o domínio principal fica com dois cookies de sessão.
+ */
+export function sessionCookieOptions(): { domain?: string } {
+  const domain = process.env.EUAGGELION_COOKIE_DOMAIN?.trim()
+  return domain ? { domain } : {}
+}

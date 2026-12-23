@@ -21,6 +21,9 @@
   "routes": [{ "pattern": "leiturabiblica.euaggelion.com.br", "custom_domain": true }],
   "observability": { "enabled": true },
   "vars": {
+    // Domínio do cookie da sessão: o login vale no domínio principal e nos subdomínios (Leitura
+    // Bíblica em leiturabiblica.euaggelion.com.br). Use o mesmo valor em todos os Workers.
+    "EUAGGELION_COOKIE_DOMAIN": ".euaggelion.com.br",
     "EUAGGELION_URL": "https://euaggelion.com.br"
   }
 }

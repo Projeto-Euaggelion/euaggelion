@@ -18,7 +18,9 @@ export async function updateSession(request: NextRequest, options: { requireAuth
   let authenticated = false
 
   if (url && key) {
+    const domain = process.env.EUAGGELION_COOKIE_DOMAIN?.trim()
     const supabase = createServerClient(url, key, {
+      cookieOptions: domain ? { domain } : {},
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (toSet) => {

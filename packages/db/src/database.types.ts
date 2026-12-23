@@ -552,6 +552,9 @@ isOneToOne: false
 "create_work":
 { Args: { "p_author_id": string,"p_credits"?: string,"p_date_precision"?: Database["public"]['Enums']["date_precision"],"p_date_text"?: string,"p_frontmatter": Json,"p_mdx": string,"p_segments": Json,"p_slug": string,"p_source"?: string,"p_type": Database["public"]['Enums']["work_type"] }; Returns: string
                            },
+"planner_sync":
+{ Args: { "p_changes": Json,"p_limit"?: number,"p_since"?: number }; Returns: Json
+                           },
 "publish_translation_version":
 { Args: { "p_mdx": string,"p_version_id": string }; Returns: undefined
                            },
@@ -562,7 +565,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "date_precision": "year"|"month"|"day","euaggelion_app": "site"|"luther"|"planner"|"commentary"|"reader"|"dictionary"|"chronology"|"atlas","luther_role": "admin"|"translator"|"reviewer","notification_kind": "mention"|"reply"|"thread_resolved","revision_origin": "ai"|"human","segment_kind": "title"|"description"|"heading"|"paragraph"|"list_item"|"quote"|"footnote"|"attribute","segment_stage": "original"|"translation"|"review"|"discussion"|"approved","thread_side": "source"|"target","thread_status": "open"|"resolved","version_status": "in_progress"|"published"|"archived","work_status": "draft"|"active"|"archived","work_type": "sermon"|"article"|"commentary"
+            "date_precision": "year"|"month"|"day","euaggelion_app": "site"|"luther"|"planner"|"commentary"|"reader"|"dictionary"|"chronology"|"atlas","luther_role": "admin"|"translator"|"reviewer","notification_kind": "mention"|"reply"|"thread_resolved","planner_record_kind": "custom_plan"|"enrollment"|"check"|"session","revision_origin": "ai"|"human","segment_kind": "title"|"description"|"heading"|"paragraph"|"list_item"|"quote"|"footnote"|"attribute","segment_stage": "original"|"translation"|"review"|"discussion"|"approved","thread_side": "source"|"target","thread_status": "open"|"resolved","version_status": "in_progress"|"published"|"archived","work_status": "draft"|"active"|"archived","work_type": "sermon"|"article"|"commentary"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -678,7 +681,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "date_precision": ["year", "month", "day"],"euaggelion_app": ["site", "luther", "planner", "commentary", "reader", "dictionary", "chronology", "atlas"],"luther_role": ["admin", "translator", "reviewer"],"notification_kind": ["mention", "reply", "thread_resolved"],"revision_origin": ["ai", "human"],"segment_kind": ["title", "description", "heading", "paragraph", "list_item", "quote", "footnote", "attribute"],"segment_stage": ["original", "translation", "review", "discussion", "approved"],"thread_side": ["source", "target"],"thread_status": ["open", "resolved"],"version_status": ["in_progress", "published", "archived"],"work_status": ["draft", "active", "archived"],"work_type": ["sermon", "article", "commentary"]
+            "date_precision": ["year", "month", "day"],"euaggelion_app": ["site", "luther", "planner", "commentary", "reader", "dictionary", "chronology", "atlas"],"luther_role": ["admin", "translator", "reviewer"],"notification_kind": ["mention", "reply", "thread_resolved"],"planner_record_kind": ["custom_plan", "enrollment", "check", "session"],"revision_origin": ["ai", "human"],"segment_kind": ["title", "description", "heading", "paragraph", "list_item", "quote", "footnote", "attribute"],"segment_stage": ["original", "translation", "review", "discussion", "approved"],"thread_side": ["source", "target"],"thread_status": ["open", "resolved"],"version_status": ["in_progress", "published", "archived"],"work_status": ["draft", "active", "archived"],"work_type": ["sermon", "article", "commentary"]
           }
         }
 } as const

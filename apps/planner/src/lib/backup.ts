@@ -28,7 +28,16 @@ export async function exportBackup(): Promise<Backup> {
     db.sessions.toArray(),
     db.settings.toArray(),
   ])
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), customPlans, enrollments, checks, sessions, settings }
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    customPlans,
+    enrollments,
+    checks,
+    sessions,
+    settings,
+  }
 }
 
 export class BackupError extends Error {}
@@ -57,12 +66,14 @@ export async function importBackup(data: unknown): Promise<ImportSummary> {
     for (const name of tables) {
       const table = db[name] as unknown as import("dexie").Table<{ id: string; updatedAt: string }, string>
       for (const record of backup[name] as { id: string; updatedAt: string }[]) {
+        // O que vem do backup ainda não está na conta: entra na fila de envio
+        const incoming = { ...record, syncedAt: undefined }
         const current = await table.get(record.id)
         if (!current) {
-          await table.add(record)
+          await table.add(incoming)
           summary.added += 1
         } else if (record.updatedAt > current.updatedAt) {
-          await table.put(record)
+          await table.put(incoming)
           summary.updated += 1
         } else {
           summary.unchanged += 1
@@ -76,10 +87,43 @@ export async function importBackup(data: unknown): Promise<ImportSummary> {
   return summary
 }
 
+/**
+ * Com conta: apaga os planos em todos os aparelhos (exclusão lógica, que a sincronização leva) e
+ * desliga o cronômetro. A conta continua conectada.
+ */
+export async function deleteAllSyncedData(): Promise<void> {
+  const db = plannerDb()
+  const now = new Date().toISOString()
+  await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.timer], async () => {
+    for (const table of [db.customPlans, db.enrollments, db.checks, db.sessions] as const) {
+      await (
+        table as unknown as import("dexie").Table<
+          { id: string; updatedAt: string; deletedAt?: string; syncedAt?: string },
+          string
+        >
+      )
+        .filter((record) => !record.deletedAt)
+        .modify((record) => {
+          record.deletedAt = now
+          record.updatedAt = now
+          delete record.syncedAt
+        })
+    }
+    await db.timer.clear()
+  })
+}
+
 /** Apaga tudo deste aparelho. */
 export async function deleteAllData(): Promise<void> {
   const db = plannerDb()
   await db.transaction("rw", [db.customPlans, db.enrollments, db.checks, db.sessions, db.timer, db.settings], async () => {
-    await Promise.all([db.customPlans.clear(), db.enrollments.clear(), db.checks.clear(), db.sessions.clear(), db.timer.clear(), db.settings.clear()])
+    await Promise.all([
+      db.customPlans.clear(),
+      db.enrollments.clear(),
+      db.checks.clear(),
+      db.sessions.clear(),
+      db.timer.clear(),
+      db.settings.clear(),
+    ])
   })
 }

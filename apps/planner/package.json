@@ -15,10 +15,12 @@
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
+    "@euaggelion/auth": "workspace:*",
     "@euaggelion/bible": "workspace:*",
     "@euaggelion/db": "workspace:*",
     "@euaggelion/reading": "workspace:*",
     "@euaggelion/ui": "workspace:*",
+    "@supabase/supabase-js": "^2.119.0",
     "dexie": "^4.2.1",
     "dexie-react-hooks": "^4.2.0",
     "lucide-react": "^1.68.0",
@@ -27,7 +29,9 @@
     "react": "19.3.0",
     "react-day-picker": "^10.0.3",
     "react-dom": "19.3.0",
-    "sonner": "^2.0.8"
+    "server-only": "^0.0.1",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.16",

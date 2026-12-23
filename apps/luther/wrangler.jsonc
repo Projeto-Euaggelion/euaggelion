@@ -29,6 +29,9 @@
   // Variáveis lidas em tempo de execução. As NEXT_PUBLIC_* e as usadas no next.config precisam
   // existir também no build (ver CLAUDE.md). Segredos: wrangler secret put <NOME>.
   "vars": {
+    // Domínio do cookie da sessão: o login vale no domínio principal e nos subdomínios (Leitura
+    // Bíblica em leiturabiblica.euaggelion.com.br). Use o mesmo valor em todos os Workers.
+    "EUAGGELION_COOKIE_DOMAIN": ".euaggelion.com.br",
     "EUAGGELION_URL": "https://euaggelion.com.br"
   }
 }

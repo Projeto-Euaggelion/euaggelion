@@ -383,13 +383,35 @@ versículos.
   `navigator.storage.persist()` é pedido ao começar um plano (o Safari apaga após 7 dias sem uso).
 - **basePath** por `PLANNER_BASE_PATH` (vazio no subdomínio; `/leiturabiblica` depois da migração).
   Os links para os outros apps usam `EUAGGELION_URL` (absolutos enquanto estiver no subdomínio).
-- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fases 2–4.
+- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, fases 3–4.
+
+**Conta e sincronização (fase 2):** a conta é opcional e só serve para sincronizar.
+- **Entrar** (`/entrar`): link mágico **com criação de conta** (`POST /api/auth/link`,
+  `shouldCreateUser: true`); o retorno é `/auth/callback` do próprio planner (PKCE: abrir o link no
+  mesmo navegador). `POST /auth/signout` sai e mantém os dados no aparelho. O `/login` do site
+  continua sem criar contas.
+- **Sessão no subdomínio:** `EUAGGELION_COOKIE_DOMAIN` (`.euaggelion.com.br` nos três Workers) põe
+  o cookie no domínio todo; `createSupabaseServerClient` e o proxy o usam. Vazio em dev (localhost
+  compartilha cookies entre portas).
+- **Servidor** (rotas do Worker, sessão por cookie, RLS): `GET /api/me` (nome, e-mail, id) e
+  `POST /api/sync` (zod em `src/lib/sync-protocol.ts`, até 200 mudanças, checagem de `Origin`) →
+  RPC `planner_sync`. O planner não usa `SUPABASE_SECRET_KEY`.
+- **Aparelho** (`src/lib/sync.ts`, `AccountProvider`): envia os registros sem `syncedAt` e recebe o
+  que mudou depois do cursor (`server_seq`). Vence a edição mais recente (`updatedAt`); exclusões
+  são lógicas e viajam. Sincroniza ao abrir, ~1,5 s depois de cada mudança local (hooks do Dexie
+  ignoram as gravações da própria sincronização), ao voltar a conexão/o foco e a cada 5 min. Ao
+  entrar (ou trocar de conta) tudo o que está no aparelho volta para a fila e se junta à conta.
+  Cronômetro e preferências não sincronizam. "Apagar tudo" com conta apaga em todos os aparelhos.
 
 ## Supabase
 
-- **Auth:** e-mail/senha ou magic link (`shouldCreateUser: false`). **Não há cadastro público**:
-  as contas são criadas manualmente (painel do Supabase ou `auth.admin.inviteUserByEmail` no
-  servidor). O convite pode trazer `app_metadata.apps`, por exemplo
+- **Auth:** e-mail/senha ou magic link. **Contas abertas com acesso granular** (`enable_signup =
+  true`): qualquer pessoa cria conta pelo link mágico da Leitura Bíblica e usa as ferramentas
+  públicas; ferramentas internas (Luther) exigem membership concedida à parte. O `/login` do site
+  segue com `shouldCreateUser: false`; contas da equipe também podem ser criadas por convite
+  (painel do Supabase ou `auth.admin.inviteUserByEmail` no servidor). No painel do projeto: ligue
+  *Allow new users to sign up* e inclua `https://leiturabiblica.euaggelion.com.br/auth/callback` nas
+  *Redirect URLs*. O convite pode trazer `app_metadata.apps`, por exemplo
   `{ "luther": "translator" }`.
 - **Perfil global** (`profiles`) + **acesso por app** (`app_memberships`, ver "Aplicações, login
   único e autorização").
@@ -397,7 +419,7 @@ versículos.
   UI.
 - O site lê versões publicadas pela view `published_translations` (leitura anônima, só colunas
   públicas; tabelas internas sem grant para `anon`).
-- `supabase/config.toml` (CLI) já vem com `enable_signup = false`.
+- `supabase/config.toml` (CLI) vem com `enable_signup = true` e o callback do planner (porta 3002).
 - Primeiro admin do Luther (SQL editor), depois de criar a conta:
   `insert into public.app_memberships (user_id, app, role) select id, 'luther', 'admin' from public.profiles where email = '...';`
   Depois disso, a equipe é gerenciada em `/luther/admin/users`.
@@ -427,6 +449,7 @@ versículos.
 | `…121000_version_contributors` | etapa em `segment_revisions`; `version_contributors()`; colaboradores congelados na publicação e expostos ao site |
 | `…121100_luther_admin_guard` | trigger: o Luther nunca fica sem admin ativo (rebaixar/desativar/remover o último é recusado) |
 | `20261223120000_planner_app` | `euaggelion_app` ganha `planner` (Leitura Bíblica, público) |
+| `20261223130000_planner_sync` | `planner_records` (cópia dos registros do aparelho por conta, RLS só da própria conta, sem delete) e RPC `planner_sync` |
 
 **Regras aplicadas no banco:**
 - transições de etapa válidas e o papel exigido para cada uma;
@@ -445,6 +468,8 @@ versículos.
 - `create_source_version(work_id, mdx, segments jsonb, frontmatter?, notes?)`: o app segmenta o MDX
   e envia os segmentos;
 - `create_translation_version(work_id, language, mode 'copy'|'blank', source_version_id?)`;
+- `planner_sync(changes jsonb, since bigint, limit?)`: Leitura Bíblica; grava as mudanças (vence o
+  `updated_at` mais recente) e devolve `{ acks, records, cursor, more }` (security invoker, lock por conta);
 - `apply_ai_translation(segment_id, text, model, tokens?)`: grava a revisão com origem `ai`;
 - `version_contributors(version_id)`: tradutores e revisores da versão (nome, papéis, contagens);
 - `publish_translation_version(version_id, mdx)`: o app reconstrói o MDX e o envia; congela os
@@ -478,6 +503,8 @@ comments              id, thread_id, author_id, body, mentions[], created_at, ed
 notifications         id, user_id, kind (mention|reply|thread_resolved), actor_id, thread_id,
                       comment_id, read_at, emailed_at
 glossary_terms        id, language, source_term, target_term, notes
+planner_records       user_id, kind (custom_plan|enrollment|check|session), id, data jsonb, updated_at,
+                      deleted_at, server_seq, server_updated_at   PK(user_id, kind, id)
 stage_events          id, segment_id, from_stage, to_stage, actor_id
 ```
 
@@ -560,7 +587,8 @@ site (o app some do trilho e da home; `/luther` dá 404 no site). Para lançar:
 - **No build** (`cf:build` lê do ambiente): `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (embutidas no código) e `EUAGGELION_URL` (o Luther a usa no
   `next.config`). `LUTHER_ORIGIN` fica **vazia** em produção.
-- **Em tempo de execução** (`vars` do `wrangler.jsonc`): `EUAGGELION_URL`, `EUAGGELION_HIDDEN_APPS`.
+- **Em tempo de execução** (`vars` do `wrangler.jsonc`): `EUAGGELION_URL`, `EUAGGELION_HIDDEN_APPS`,
+  `EUAGGELION_COOKIE_DOMAIN` (`.euaggelion.com.br`, igual em todos os Workers).
 - **Segredos** (em cada `apps/<app>`): `pnpm exec wrangler secret put SUPABASE_SECRET_KEY` (depois,
   `DEEPSEEK_API_KEY`, `MAILGUN_API_KEY`…). Localmente, `.dev.vars` (ver `.dev.vars.example`).
 

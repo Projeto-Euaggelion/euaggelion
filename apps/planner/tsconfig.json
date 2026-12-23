@@ -32,6 +32,9 @@
       "@euaggelion/db/*": [
         "../../packages/db/src/*"
       ],
+      "@euaggelion/auth/*": [
+        "../../packages/auth/src/*"
+      ],
       "@euaggelion/reading": [
         "../../packages/reading/src/index.ts"
       ],

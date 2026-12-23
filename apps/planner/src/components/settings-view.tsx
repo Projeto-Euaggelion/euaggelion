@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { DownloadIcon, MoonIcon, SunIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import Link from "next/link"
+import { useLiveQuery } from "dexie-react-hooks"
+import { DownloadIcon, LogInIcon, LogOutIcon, MoonIcon, RefreshCwIcon, SunIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
@@ -19,7 +21,10 @@ import { Label } from "@euaggelion/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@euaggelion/ui/components/native-select"
 import { LINK_VERSIONS } from "@euaggelion/reading"
 
-import { BackupError, deleteAllData, exportBackup, importBackup } from "@/lib/backup"
+import { useAccount } from "@/components/account-provider"
+import { BackupError, deleteAllData, deleteAllSyncedData, exportBackup, importBackup } from "@/lib/backup"
+import { BASE_PATH } from "@/lib/links"
+import { pendingCount } from "@/lib/sync"
 import { useIsClient, usePreferences } from "@/lib/hooks"
 import { localToday, requestPersistentStorage, setPreference, type Preferences } from "@/lib/store"
 
@@ -70,19 +75,79 @@ export function SettingsView() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sincronizar entre aparelhos</CardTitle>
-          <CardDescription>Em breve: entre com o seu e-mail para levar os planos para outros aparelhos e receber lembretes.</CardDescription>
-        </CardHeader>
-      </Card>
+      <AccountCard />
 
       <DataCard />
     </div>
   )
 }
 
+function AccountCard() {
+  const { account, status, lastSyncAt, syncNow } = useAccount()
+  const pending = useLiveQuery(() => pendingCount(), [status, lastSyncAt])
+
+  if (account === undefined) return null
+  if (!account) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Sincronizar entre aparelhos</CardTitle>
+          <CardDescription>Entre com o seu e-mail para levar os planos e o progresso para outros aparelhos.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild>
+            <Link href="/entrar">
+              <LogInIcon /> Entrar ou criar conta
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+  const label = {
+    idle: lastSyncAt ? `Sincronizado ${formatRelative(lastSyncAt)}` : "Sincronizado",
+    syncing: "Sincronizando…",
+    error: "Não foi possível sincronizar. Tentaremos de novo.",
+    offline: "Offline: sincroniza quando a conexão voltar.",
+  }[status]
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Conta</CardTitle>
+        <CardDescription>
+          {account.name} · {account.email}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <p className="text-sm text-muted-foreground">
+          {label}
+          {pending ? ` · ${pending} ${pending === 1 ? "mudança" : "mudanças"} a enviar` : ""}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={syncNow} disabled={status === "syncing"}>
+            <RefreshCwIcon className={status === "syncing" ? "animate-spin" : undefined} /> Sincronizar agora
+          </Button>
+          <form action={`${BASE_PATH}/auth/signout`} method="post">
+            <Button type="submit" variant="ghost">
+              <LogOutIcon /> Sair
+            </Button>
+          </form>
+        </div>
+        <p className="text-xs text-muted-foreground">Ao sair, os planos continuam neste aparelho, sem sincronizar.</p>
+      </CardContent>
+    </Card>
+  )
+}
+
+function formatRelative(iso: string): string {
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000)
+  if (minutes < 1) return "agora"
+  if (minutes < 60) return `há ${minutes} min`
+  return `às ${new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+}
+
 function DataCard() {
+  const { account } = useAccount()
   const input = useRef<HTMLInputElement>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -116,13 +181,17 @@ function DataCard() {
       <CardHeader>
         <CardTitle>Dados neste aparelho</CardTitle>
         <CardDescription>
-          Sem conta, seus planos ficam só neste navegador. Faça backup de vez em quando: limpar os dados do navegador apaga tudo.
+          {account
+            ? "Seus planos ficam neste navegador e na sua conta. O backup em arquivo continua disponível."
+            : "Sem conta, seus planos ficam só neste navegador. Faça backup de vez em quando: limpar os dados do navegador apaga tudo."}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {persisted === false && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
-            <span className="flex-1 text-muted-foreground">O navegador pode apagar os dados se o app ficar muito tempo sem uso.</span>
+            <span className="flex-1 text-muted-foreground">
+              O navegador pode apagar os dados se o app ficar muito tempo sem uso.
+            </span>
             <Button size="sm" variant="secondary" onClick={async () => setPersisted(await requestPersistentStorage())}>
               Pedir para guardar
             </Button>
@@ -156,7 +225,11 @@ function DataCard() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Apagar todos os dados?</DialogTitle>
-            <DialogDescription>Planos, marcações e tempos de leitura saem deste aparelho. Não dá para desfazer sem um backup.</DialogDescription>
+            <DialogDescription>
+              {account
+                ? "Planos, marcações e tempos de leitura são apagados da sua conta e de todos os aparelhos conectados a ela. Não dá para desfazer sem um backup."
+                : "Planos, marcações e tempos de leitura saem deste aparelho. Não dá para desfazer sem um backup."}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirming(false)}>
@@ -165,7 +238,7 @@ function DataCard() {
             <Button
               variant="destructive"
               onClick={async () => {
-                await deleteAllData()
+                await (account ? deleteAllSyncedData() : deleteAllData())
                 setConfirming(false)
                 toast.success("Dados apagados.")
               }}
