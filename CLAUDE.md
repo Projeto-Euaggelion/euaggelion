@@ -31,6 +31,7 @@ textos de autores clássicos do cristianismo (sermões, artigos e comentários).
 apps/site        Zona principal (/): site público, /login único, rotas de auth, /sem-acesso
 apps/luther      Zona /luther: tradução/revisão (só para a equipe)
 apps/planner     Leitura Bíblica (planos de leitura): público, sem conta na fase 1 (IndexedDB)
+apps/wallet      Carteira (planejado): transações da conta, selos e conquistas de todo o Euaggelion
 apps/…           Demais apps (comentário, leitor, cronologia, atlas…), cada um na sua zona
 packages/ui      UI compartilhada: shadcn/ui, tema, tokens e o shell dos apps
 packages/auth    Autenticação/autorização (somente servidor): clientes Supabase, proxy, DAL
@@ -384,7 +385,8 @@ versículos.
   `navigator.storage.persist()` é pedido ao começar um plano (o Safari apaga após 7 dias sem uso).
 - **basePath** por `PLANNER_BASE_PATH` (vazio no subdomínio; `/leiturabiblica` depois da migração).
   Os links para os outros apps usam `EUAGGELION_URL` (absolutos enquanto estiver no subdomínio).
-- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, bônus da fase 4.
+- Pendentes: M'Cheyne (aparece como "em breve"), revisão da sequência cronológica, bônus da fase 4,
+  levar a Carteira e os selos para `apps/wallet` (ver "Carteira").
 
 **Conta e sincronização (fase 2):** a conta é opcional e só serve para sincronizar.
 - **Entrar** (`/entrar`): link mágico **com criação de conta** (`POST /api/auth/link`,
@@ -468,6 +470,17 @@ conta). Bônus e a política monetária do ecossistema ficam para depois.
   calendário) vai comprimido (`deflate-raw`, base64url) no fragmento da URL, que não chega ao
   servidor (~3 KB para um plano anual). Quem abre vê a prévia e começa no mesmo calendário (os dias
   passados ficam atrasados) ou hoje. Vale para planos do catálogo e personalizados.
+
+## Carteira (`apps/wallet`, planejado)
+
+Escopo registrado; o desenvolvimento fica para depois.
+- App próprio do Euaggelion, separado da Leitura Bíblica e dos outros apps, com conta.
+- **Só exibe e devolve**: as transações da conta (extrato, números de série), os selos e as
+  conquistas de todo o ecossistema. Não decide regra nenhuma: quem paga, cobra e concede é o
+  servidor de cada app, pelo livro-razão (`ledger`).
+- Hoje a carteira é provisória dentro do planner (`/carteira`, `GET /api/wallet`) e os selos são
+  calculados no aparelho (`src/lib/badges.ts`). Na migração, passam para o `apps/wallet`, e o planner
+  passa a apontar para ele.
 
 ## Supabase
 
