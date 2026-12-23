@@ -45,15 +45,28 @@ export function StatsView() {
 
   return (
     <div className="grid gap-6">
+      <WeekBars week={stats.week} today={today} />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatChip icon={ClockIcon} value={formatDuration(stats.totalSeconds)} label={`em ${stats.sessions} ${stats.sessions === 1 ? "sessão" : "sessões"}`} />
+        <StatChip
+          icon={ClockIcon}
+          value={formatDuration(stats.totalSeconds)}
+          label={`em ${stats.sessions} ${stats.sessions === 1 ? "sessão" : "sessões"}`}
+        />
         <StatChip icon={BookOpenIcon} value={numberFormat.format(stats.verses)} label="versículos lidos" />
-        <StatChip icon={FlameIcon} value={`${stats.streak.current} ${stats.streak.current === 1 ? "dia" : "dias"}`} label="sequência atual" />
-        <StatChip icon={TrophyIcon} value={`${stats.streak.best} ${stats.streak.best === 1 ? "dia" : "dias"}`} label="melhor sequência" />
+        <StatChip
+          icon={FlameIcon}
+          value={`${stats.streak.current} ${stats.streak.current === 1 ? "dia" : "dias"}`}
+          label="sequência atual"
+        />
+        <StatChip
+          icon={TrophyIcon}
+          value={`${stats.streak.best} ${stats.streak.best === 1 ? "dia" : "dias"}`}
+          label="melhor sequência"
+        />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
-        <WeekBars week={stats.week} today={today} />
+      <div className="grid gap-6">
         <Card>
           <CardHeader>
             <CardDescription>O que você leu, por gênero</CardDescription>

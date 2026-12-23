@@ -73,9 +73,15 @@ export function TodayView() {
         <h2 className="text-2xl font-semibold tracking-tight">{formatDate(today, today)}</h2>
       </div>
 
+      <WeekBars week={stats.week} today={today} />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatChip icon={ClockIcon} value={formatDuration(stats.todaySeconds)} label="lidos hoje" />
-        <StatChip icon={BookOpenIcon} value={stats.todaySessions} label={stats.todaySessions === 1 ? "sessão hoje" : "sessões hoje"} />
+        <StatChip
+          icon={BookOpenIcon}
+          value={stats.todaySessions}
+          label={stats.todaySessions === 1 ? "sessão hoje" : "sessões hoje"}
+        />
         <StatChip
           icon={FlameIcon}
           value={`${stats.streak.current} ${stats.streak.current === 1 ? "dia" : "dias"}`}
@@ -84,48 +90,45 @@ export function TodayView() {
         <StatChip icon={CalendarCheckIcon} value={active.length} label={active.length === 1 ? "plano ativo" : "planos ativos"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="grid content-start gap-4">
-          {active.map((view) => {
-            const { status } = view
-            if (status.paused) {
-              return (
-                <p key={view.enrollment.id} className="rounded-xl border p-4 text-sm text-muted-foreground">
-                  <Link href={`/plano?id=${view.enrollment.id}`} className="font-medium text-foreground hover:underline">
-                    {view.enrollment.title}
-                  </Link>{" "}
-                  está pausado.
-                </p>
-              )
-            }
-            const dayIndex = status.current
-            if (dayIndex === undefined) return null
-            const late = status.overdue.length
-            const readToday = [...view.completed.values()].includes(today)
-            if (readToday && !status.dueToday && status.overdue.length === 0) {
-              return <TodayDone key={view.enrollment.id} view={view} dayIndex={dayIndex} />
-            }
-            const heading = status.overdue.includes(dayIndex)
-              ? "Atrasado"
-              : status.todayDays.includes(dayIndex) && status.dueToday
-                ? "Leitura de hoje"
-                : "Próxima leitura"
+      <div className="grid content-start gap-4">
+        {active.map((view) => {
+          const { status } = view
+          if (status.paused) {
             return (
-              <div key={view.enrollment.id} className="grid gap-2">
-                {late > 1 && (
-                  <p className="text-sm text-muted-foreground">
-                    {late} dias atrasados neste plano.{" "}
-                    <Link href={`/plano?id=${view.enrollment.id}`} className="text-primary hover:underline">
-                      Ver o calendário
-                    </Link>
-                  </p>
-                )}
-                <DayCard view={view} dayIndex={dayIndex} heading={heading} />
-              </div>
+              <p key={view.enrollment.id} className="rounded-xl border p-4 text-sm text-muted-foreground">
+                <Link href={`/plano?id=${view.enrollment.id}`} className="font-medium text-foreground hover:underline">
+                  {view.enrollment.title}
+                </Link>{" "}
+                está pausado.
+              </p>
             )
-          })}
-        </div>
-        <WeekBars week={stats.week} today={today} />
+          }
+          const dayIndex = status.current
+          if (dayIndex === undefined) return null
+          const late = status.overdue.length
+          const readToday = [...view.completed.values()].includes(today)
+          if (readToday && !status.dueToday && status.overdue.length === 0) {
+            return <TodayDone key={view.enrollment.id} view={view} dayIndex={dayIndex} />
+          }
+          const heading = status.overdue.includes(dayIndex)
+            ? "Atrasado"
+            : status.todayDays.includes(dayIndex) && status.dueToday
+              ? "Leitura de hoje"
+              : "Próxima leitura"
+          return (
+            <div key={view.enrollment.id} className="grid gap-2">
+              {late > 1 && (
+                <p className="text-sm text-muted-foreground">
+                  {late} dias atrasados neste plano.{" "}
+                  <Link href={`/plano?id=${view.enrollment.id}`} className="text-primary hover:underline">
+                    Ver o calendário
+                  </Link>
+                </p>
+              )}
+              <DayCard view={view} dayIndex={dayIndex} heading={heading} />
+            </div>
+          )
+        })}
       </div>
     </div>
   )
